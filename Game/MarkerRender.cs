@@ -13,15 +13,21 @@
 //              has its own icon colour, the icon and arrow use that, while the name and
 //              distance keep the text colour.
 //
+//     - WAYPOINT: your one active waypoint (see Game\Waypoint.cs) is drawn a little
+//              larger with a slow, gentle pulse - its icon on screen, or its arrow at
+//              the screen edge when out of view, or the group icon if it's grouped with
+//              nearby markers - so it's easy to pick out. Nothing else is added.
+//
 //   Everything else - mission markers, other system markers, groups of overlapping
 //   markers ("bunches"), and anything other plugins draw - is left exactly as the game
 //   draws it.
 //
 // HOW IT HOOKS IN (for the curious)
-//   The game has a function that draws one marker ("DrawSingleMarker"), which in turn
-//   calls a function that draws its icon ("DrawIcon"). Using the Harmony library, this
-//   plugin asks to be called just BEFORE each of these ("prefix") and just AFTER the
-//   first one ("postfix"):
+//   For each marker (or group of overlapping markers) the game calls "DisplayMarker",
+//   which calls "DrawSingleMarker" for a lone marker, which calls "DrawIcon" to draw its
+//   icon or edge arrow. Using the Harmony library, this plugin asks to be called just
+//   BEFORE some of these ("prefix") and just AFTER ("postfix"):
+//     0. Before DisplayMarker: note whether the active waypoint is in this marker/group.
 //     1. Before DrawSingleMarker: note which marker is being drawn and enlarge/shrink its
 //        icon size for this one drawing.
 //     2. Before DrawIcon: if it's that personal marker, draw the icon in colour ourselves
@@ -54,9 +60,11 @@ internal static class MarkerRender
     // at once can never mix up each other's markers.
     [ThreadStatic] private static GPSMarker? _drawing;
     [ThreadStatic] private static ColorSRGB? _iconColor;
+    // Is the active waypoint in the marker/group being displayed right now?
+    [ThreadStatic] private static bool _waypointHere;
 
     // Each "...live" message is written to the log only once, to confirm the hook works.
-    private static bool _loggedSize, _loggedTint, _loggedAuto;
+    private static bool _loggedSize, _loggedTint, _loggedAuto, _loggedWaypoint;
 
     /// <summary>
     /// Tells the safety library (SE2Core) which game functions this feature hooks into, and
@@ -68,6 +76,38 @@ internal static class MarkerRender
         f.Postfix(typeof(GPSMarkerHelpers), nameof(GPSMarkerHelpers.DrawSingleMarker), typeof(MarkerRender), nameof(DrawSinglePostfix));
         f.Prefix(typeof(GPSMarkerHelpers), nameof(GPSMarkerHelpers.DrawIcon), typeof(MarkerRender), nameof(DrawIconPrefix));
     }
+
+    /// <summary>
+    /// The waypoint highlight is its own feature (see Game\Hooks.cs), so if a game update breaks
+    /// these two hooks only the highlight switches off - colours and sizes keep working.
+    /// </summary>
+    public static void DeclareWaypoint(Feature f)
+    {
+        f.Prefix(typeof(GPSMarkerHelpers), nameof(GPSMarkerHelpers.DisplayMarker), typeof(MarkerRender), nameof(DisplayPrefix));
+        f.Postfix(typeof(GPSMarkerHelpers), nameof(GPSMarkerHelpers.DisplayMarker), typeof(MarkerRender), nameof(DisplayPostfix));
+    }
+
+    /// <summary>
+    /// STEP 0 - runs just before the game displays one marker or one group of overlapping markers.
+    /// Notes whether the active waypoint is among them. Never stops the game's drawing.
+    /// </summary>
+    private static void DisplayPrefix(ref MarkerBunch bunch)
+    {
+        _waypointHere = false;
+        var markers = bunch.Markers;
+        for (int i = 0; i < markers.Count; i++)
+        {
+            var m = markers[i].Marker;
+            if (!IsPersonal(m))
+                continue;
+            Waypoint.Notice(m); // picks up a waypoint saved in the world, after loading
+            if (Waypoint.IsActive(m))
+                _waypointHere = true;
+        }
+    }
+
+    /// <summary>Runs just after: forget again.</summary>
+    private static void DisplayPostfix() => _waypointHere = false;
 
     /// <summary>Is this one of the player's own, editable markers? (Mission and system markers are not.)</summary>
     public static bool IsPersonal(GPSMarker? marker) => marker?.GPSMarkerType is { Editable: true };
@@ -94,7 +134,7 @@ internal static class MarkerRender
         float scale = extra.Size;
         if (extra.IsAuto)
         {
-            scale = MarkerStyle.DistanceScale(distance);
+            scale = MarkerStyle.DistanceScale(distance, extra.Near, extra.Far);
             if (!_loggedAuto) { _loggedAuto = true; Log.Write($"Distance size live (first marker {distance:0} m -> x{scale:0.00})."); }
         }
         // Final safety check: only ever apply a sensible, real number as a size.
@@ -156,10 +196,21 @@ internal static class MarkerRender
     /// <param name="fontSize">Out: text size for the name (larger when you're aiming at the marker).</param>
     /// <param name="inFocus">Out: is the crosshair over this marker?</param>
     /// <param name="__result">Out: the screen area the icon covers (the game places the text next to it).</param>
-    private static bool DrawIconPrefix(GPSMarkerHelpers.MarkerDrawSettings settings, ImmediateDrawBatch drawBatch,
+    private static bool DrawIconPrefix(ref GPSMarkerHelpers.MarkerDrawSettings settings, ImmediateDrawBatch drawBatch,
         Vector2 iconPosition, Vector2 reticlePosition, bool outsideScreen, ref ColorSRGB color,
         ref ResourceHandle<TextureAsset> icon, ref float fontSize, ref bool inFocus, ref BoundingBox2 __result)
     {
+        // The active waypoint (alone, or inside a group): draw its icon/arrow a little larger
+        // and gently pulsing. These settings are this one icon's private copy, so the name and
+        // distance text are not affected. Done once per displayed marker/group.
+        if (_waypointHere)
+        {
+            _waypointHere = false;
+            settings.IconHalfSize *= Waypoint.Enlarge;
+            settings.Opacity *= Waypoint.Pulse();
+            if (!_loggedWaypoint) { _loggedWaypoint = true; Log.Write("Waypoint highlight live."); }
+        }
+
         var m = _drawing;
         if (m == null)
             return true; // not a personal marker: the game draws it

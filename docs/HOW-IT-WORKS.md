@@ -7,8 +7,9 @@ where each part lives in the code. You don't need to know how to program to foll
 
 Space Engineers 2 draws every GPS marker on your HUD as the same white icon at the same size.
 Improved GPS Markers lets you give each of **your own** markers a text colour, an icon colour,
-an icon and a size, either fixed or changing with distance. You choose these on the GPS screen,
-and the plugin draws your markers in that style on the HUD.
+an icon and a size, either fixed or changing with distance, and lets you make one marker your
+**active waypoint**. You choose these on the GPS screen, and the plugin draws your markers in that
+style on the HUD.
 
 ## What happens when the game starts
 
@@ -39,8 +40,9 @@ and the plugin draws your markers in that style on the HUD.
 
 - **Text colour** is stored in the marker's own **colour**, a setting the game already has.
 - **Icon** is stored in the marker's own **icon** setting.
-- **Size** and **icon colour** have no place in the game's marker, so they're stored as a short
-  tag at the end of the marker's **description**, for example `[igm size=1.4 icon=FF8A1F]`.
+- **Size**, **icon colour**, the **AUTO range** and the **waypoint** switch have no place in the
+  game's marker, so they're stored as a short tag at the end of the marker's **description**,
+  for example `[igm size=1.4 icon=FF8A1F]` or `[igm size=auto near=500 far=5000 wp=1]`.
 
 Because everything is stored inside the marker, the game saves your styles with the world, and
 in multiplayer it sends them to the server exactly as it does when you rename a marker. The
@@ -55,10 +57,13 @@ Each frame, the game draws every marker in two steps: first the icon, then the n
 distance next to it. For each of **your personal** markers, the plugin steps in:
 
 1. **Before the marker is drawn,** it reads the marker's tag and adjusts the icon size for that
-   one marker. With **AUTO**, the size depends on how far away the marker is: about twice
-   normal size within 50 m, shrinking smoothly to 0.7× at 20 km and beyond.
+   one marker. With **AUTO**, the size depends on how far away the marker is: Large when closer
+   than the "near" distance, Small beyond the "far" distance, Normal in between.
 2. **When the icon is drawn,** it draws it in the chosen colour instead of white.
 3. **The name and distance** are then drawn by the game as usual, in the text colour.
+4. **The active waypoint** gets its icon drawn 30% larger with a slow, gentle pulse. When it's out
+   of view, the game's own arrow at the screen edge gets the same treatment, and so does the group
+   icon if it's grouped with nearby markers. Nothing else is added to the HUD.
 
 Mission markers, system markers, groups of overlapping markers, and anything other plugins
 draw are left completely alone.
@@ -85,6 +90,7 @@ Every file starts with an **IN PLAIN ENGLISH** section explaining what it does.
 | `Game/Hooks.cs` | The list of the two features. |
 | `Game/MarkerRender.cs` | Drawing your markers on the HUD in colour and at the right size. |
 | `Game/StylePanel.cs` | The style picker on the GPS screen. |
+| `Game/Waypoint.cs` | Which marker is the one active waypoint, and the gentle pulse. |
 | `Game/IconCatalog.cs` | Which icons are offered (only images the game really has). |
 | `SE2Core/` | A small shared safety library: the log, and switching features on only when safe. |
 | `tools/find-game.ps1` | Used only when **building**: finds where Steam installed the game. |

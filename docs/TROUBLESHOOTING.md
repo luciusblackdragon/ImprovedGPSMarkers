@@ -14,10 +14,11 @@ To open a folder, paste its path into the address bar of File Explorer.
 A healthy start looks like this:
 
 ```
-[ImprovedGPSMarkers] Plugin loaded (v0.1.1.0).
+[ImprovedGPSMarkers] Plugin loaded (v0.1.2.0).
 [ImprovedGPSMarkers] Reference check: checked 38 game types and 52 game members, 0 changed
 [ImprovedGPSMarkers] game 4.1.1.97
 [ImprovedGPSMarkers] Feature "Coloured, sized personal marker icons (HUD)": ON (3 hooks)
+[ImprovedGPSMarkers] Feature "Active waypoint highlight (HUD)": ON (2 hooks)
 [ImprovedGPSMarkers] Feature "Marker style picker (GPS screen)": ON (1 hooks)
 [ImprovedGPSMarkers] Style panel added to the GPS marker detail.
 [ImprovedGPSMarkers] Icon picker: 6 icons.
@@ -34,7 +35,7 @@ A healthy start looks like this:
 | `Icon picker: N icons` | How many icons are offered. |
 | `Icon … is not a registered texture … not offered` | The game lists an image it doesn't actually have, so it's skipped. This is harmless. |
 | `A personal marker had icon …, reset to the default personal icon` | A marker had an icon the game can't draw, so it was fixed automatically. |
-| `Tint hook live` / `Size hook live` / `Distance size live` | Confirms the HUD drawing works (each is shown once). |
+| `Tint hook live` / `Size hook live` / `Distance size live` / `Waypoint highlight live` | Confirms the HUD drawing works (each is shown once). |
 
 ## Common questions
 

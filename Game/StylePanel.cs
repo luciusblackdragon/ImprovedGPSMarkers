@@ -9,6 +9,9 @@
 //       ICON COLOUR  - "=" (same as the text) or one of the 12 colours, for the icon
 //       ICON         - the icons the game has (see Game\IconCatalog.cs)
 //       SIZE         - S, M, L, XL, or AUTO (by distance)
+//       AUTO RANGE   - only shown with AUTO: the distances where it switches size
+//                      (L closer than the first, S further than the second, M between)
+//       WAYPOINT     - ON makes this your one active waypoint (see Game\Waypoint.cs)
 //   The tile matching the marker's current style has a white outline.
 //
 //   The section only appears for YOUR PERSONAL markers. Mission and system markers
@@ -118,6 +121,14 @@ internal static class StylePanel
         private readonly WrapPanel _iconColors = new() { Orientation = Orientation.Horizontal }; // ICON COLOUR row ([0] is "=")
         private readonly WrapPanel _icons = new() { Orientation = Orientation.Horizontal };      // ICON row
         private readonly StackPanel _sizes = new() { Orientation = Orientation.Horizontal };     // SIZE row
+        private readonly StackPanel _range = new() { Orientation = Orientation.Horizontal, Spacing = 6 }; // AUTO RANGE row
+        private readonly TextBlock _rangeHeader;
+        private readonly TextBox _nearBox = new() { Width = 72, FontSize = 13 };   // "L within" distance
+        private readonly TextBox _farBox = new() { Width = 72, FontSize = 13 };    // "S beyond" distance
+        private readonly TextBlock _waypointText = new() { FontSize = 13, FontWeight = FontWeight.SemiBold,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        private Border _waypointTile = null!;
+        private GPSMarker? _rangeMarker;   // the marker the AUTO RANGE boxes are being edited for
 
         // ---- What it's currently showing.
         private GPSViewModel? _vm;        // the game's GPS screen data (which marker is selected, etc.)
@@ -139,6 +150,10 @@ internal static class StylePanel
             Root.Children.Add(_icons);
             Root.Children.Add(Header("SIZE"));
             Root.Children.Add(_sizes);
+            _rangeHeader = Header("AUTO RANGE");
+            Root.Children.Add(_rangeHeader);
+            Root.Children.Add(_range);
+            Root.Children.Add(Header("WAYPOINT"));
 
             // TEXT COLOUR: square swatches. Clicking sets the marker's own colour.
             for (int i = 0; i < MarkerStyle.Palette.Length; i++)
@@ -178,6 +193,36 @@ internal static class StylePanel
                 _sizes.Children.Add(tile);
             }
 
+            // AUTO RANGE: "L within [500 m]   S beyond [5 km]". A typed distance is applied when you
+            // press Enter or click elsewhere; anything that isn't a sensible distance is undone.
+            _range.Children.Add(Label("L within"));
+            _range.Children.Add(_nearBox);
+            _range.Children.Add(Label("S beyond"));
+            _range.Children.Add(_farBox);
+            ToolTip.SetTip(_nearBox, "Large icon when closer than this. Type e.g. 500, 800m, 1.5km");
+            ToolTip.SetTip(_farBox, "Small icon when further than this. Normal size in between.");
+            foreach (var box in new[] { _nearBox, _farBox })
+            {
+                // "Tunnel" = see the key before the text box itself does, so Enter is never swallowed.
+                // Enter is marked "handled" so it goes no further (the GPS screen never sees it).
+                box.AddHandler(InputElement.KeyDownEvent, (object? _, KeyEventArgs e) =>
+                {
+                    if (e.Key != Key.Enter) return;
+                    e.Handled = true;
+                    _feature.Run(CommitRange);
+                }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+                // Remember which marker you started typing for, so the distance can't end up on
+                // a different marker if the selection changes before the box loses focus.
+                box.GotFocus += (_, _) => _rangeMarker = _marker;
+                box.LostFocus += (_, _) => _feature.Run(CommitRange);
+            }
+
+            // WAYPOINT: one switch. Only one marker can be the active waypoint at a time.
+            _waypointTile = Tile(_waypointText, "Make this your active waypoint (one at a time). It is drawn slightly larger with a gentle pulse on the HUD.",
+                () => Apply(Waypoint.Toggle));
+            _waypointTile.Width = 56;
+            Root.Children.Add(_waypointTile);
+
             // (The ICON row is filled in later, by BuildIcons, once the game's icon list is known.)
 
             // Only follow the game's data while the panel is on screen. Markers live longer than
@@ -202,6 +247,36 @@ internal static class StylePanel
             var t = new TextBlock { Text = text, FontSize = 12, Foreground = Muted, Margin = new Thickness(0, 4, 0, 0) };
             _headers.Add(t);
             return t;
+        }
+
+        /// <summary>Makes a small inline label such as "L within".</summary>
+        private TextBlock Label(string text) =>
+            new() { Text = text, FontSize = 13, Foreground = Muted, VerticalAlignment = VerticalAlignment.Center };
+
+        /// <summary>
+        /// Applies the distances typed in the AUTO RANGE boxes. If either isn't a sensible distance,
+        /// or "S beyond" isn't further than "L within", nothing changes and the boxes show the
+        /// marker's current values again.
+        /// </summary>
+        private void CommitRange()
+        {
+            var m = _rangeMarker ?? _marker;
+            if (m == null)
+                return;
+            var current = MarkerStyle.Read(m.Description);
+            if (MarkerStyle.TryParseDistance(_nearBox.Text, out int near) &&
+                MarkerStyle.TryParseDistance(_farBox.Text, out int far) && far > near)
+            {
+                if (near != current.Near || far != current.Far)
+                    ApplyTo(m, x => x.Description = MarkerStyle.WithRange(x.Description, near, far));
+                _nearBox.Text = MarkerStyle.FormatDistance(near);
+                _farBox.Text = MarkerStyle.FormatDistance(far);
+            }
+            else
+            {
+                _nearBox.Text = MarkerStyle.FormatDistance(current.Near);
+                _farBox.Text = MarkerStyle.FormatDistance(current.Far);
+            }
         }
 
         /// <summary>Once on screen, uses the game's own label colour for the headings, so they match.</summary>
@@ -330,6 +405,15 @@ internal static class StylePanel
             // SIZE
             for (int i = 0; i < _sizes.Children.Count; i++)
                 Mark(_sizes.Children[i], Math.Abs(MarkerStyle.Sizes[i].Scale - extra.Size) < 0.01f);
+            // AUTO RANGE: only shown for AUTO; the boxes aren't overwritten while you're typing in them.
+            _rangeHeader.IsVisible = _range.IsVisible = extra.IsAuto;
+            if (!_nearBox.IsFocused) _nearBox.Text = MarkerStyle.FormatDistance(extra.Near);
+            if (!_farBox.IsFocused) _farBox.Text = MarkerStyle.FormatDistance(extra.Far);
+            // WAYPOINT
+            bool active = extra.Waypoint && (Waypoint.Active == null || Waypoint.IsActive(m));
+            _waypointText.Text = active ? "ON" : "OFF";
+            _waypointText.Foreground = active ? Selected : Muted;
+            Mark(_waypointTile, active);
         }
 
         /// <summary>Outlines one tile in white (selected) or the normal thin outline.</summary>
@@ -349,9 +433,13 @@ internal static class StylePanel
         /// </summary>
         private void Apply(Action<GPSMarker> change)
         {
-            var m = _marker;
-            if (m == null)
-                return;
+            if (_marker != null)
+                ApplyTo(_marker, change);
+        }
+
+        /// <summary>The same as <see cref="Apply"/>, for a specific marker.</summary>
+        private void ApplyTo(GPSMarker m, Action<GPSMarker> change)
+        {
             Singleton<VRageCore>.Instance.UpdateQueue.Enqueue(() => _feature.Run(() =>
             {
                 if (MarkerRender.IsPersonal(m))

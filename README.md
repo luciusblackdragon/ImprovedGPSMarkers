@@ -29,7 +29,8 @@ Harmony version (2.4.2) as the other loader plugins.
 
 1. Open the map screen and go to the **GPS** tab.
 2. Select one of your personal markers (create one with "Add from current position").
-3. Under the name and coordinates there is a **Text colour**, **Icon colour**, **Icon** and **Size** picker. Click to
+3. Under the name and coordinates there is a **Text colour**, **Icon colour**, **Icon**, **Size**
+   and **Waypoint** picker. Click to
    apply - the HUD marker changes straight away.
 
 Mission, contract and other system markers are read-only and are not changed.
@@ -40,12 +41,18 @@ Mission, contract and other system markers are read-only and are not changed.
 - **Icon colour**: `=` (same as the text, the default) or any of the 12 colours, for the icon and
   its off-screen arrow.
 - **Icon**: choose from the game's own GPS and station icons.
-- **Size**: Small, Normal, Large or Huge icon on the HUD, or **AUTO**: sized by distance -
-  about twice normal size within 50 m, shrinking smoothly to 0.7x at 20 km and beyond.
+- **Size**: Small, Normal, Large or Huge icon on the HUD, or **AUTO**: Large when close, Normal in
+  between, Small far away. With AUTO, an **Auto range** row lets you set both distances
+  (defaults 500 m and 5 km; type e.g. `800m` or `1.5km` and press Enter).
+- **Waypoint**: switch it **ON** to make the marker your active waypoint. On the HUD it's drawn
+  slightly larger with a slow, gentle pulse, so you can pick it out among your other markers,
+  including its arrow at the screen edge when it's out of view. Only one marker can be the waypoint;
+  turning it on for another switches the old one off.
 - Colour and icon are stored in the marker itself, so they are saved with the world and kept
   in multiplayer. Players without the plugin see your chosen icon and coloured text, but a
   plain white icon at normal size.
-- Size and icon colour are stored as a short `[igm …]` tag at the end of the marker's description.
+- Size, icon colour, the AUTO range and the waypoint switch are stored as a short `[igm …]` tag
+  at the end of the marker's description.
 
 ## Keys
 

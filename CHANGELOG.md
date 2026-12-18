@@ -3,6 +3,19 @@
 The version number goes up with every change. It is set in `<Version>` in
 `ImprovedGPSMarkers.csproj` and shown by the SE2 Plugin Loader.
 
+## 0.1.2
+
+- **AUTO size reworked:** now switches between L (close), M (in between) and S (far away);
+  XL is still available as a fixed size.
+- **AUTO RANGE:** when AUTO is selected, set the distances yourself ("L within" and
+  "S beyond", e.g. `500`, `800m`, `1.5km`). Defaults are 500 m and 5 km.
+- **Waypoint:** make one personal marker your active waypoint. On the HUD it's drawn slightly
+  larger with a gentle pulse (its icon, its arrow at the screen edge, or its group's icon), so it
+  stands out from your other markers. Only one can be active at a time. It is a separate feature,
+  so if a game update breaks it, colours and sizes keep working.
+- A description that's near the game's 250-character limit is now shortened to fit the plugin's
+  settings, instead of being replaced.
+
 ## 0.1.1
 
 - **Size by distance:** new AUTO size makes markers bigger when close and smaller when far away.
