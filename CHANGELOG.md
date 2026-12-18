@@ -3,6 +3,10 @@
 The version number goes up with every change. It is set in `<Version>` in
 `ImprovedGPSMarkers.csproj` and shown by the SE2 Plugin Loader.
 
+## 0.1.4
+
+- Author shown as "Lucius Blackdragon" in the plugin loader.
+
 ## 0.1.3
 
 - **Fixed: waypoint button off the screen.** WAYPOINT is now at the top of the style section,
