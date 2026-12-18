@@ -1,0 +1,103 @@
+# How Improved GPS Markers works
+
+This page explains, in everyday language, what the plugin does inside Space Engineers 2 and
+where each part lives in the code. You don't need to know how to program to follow it.
+
+## The idea in one paragraph
+
+Space Engineers 2 draws every GPS marker on your HUD as the same white icon at the same size.
+Improved GPS Markers lets you give each of **your own** markers a text colour, an icon colour,
+an icon and a size, either fixed or changing with distance. You choose these on the GPS screen,
+and the plugin draws your markers in that style on the HUD.
+
+## What happens when the game starts
+
+1. The **SE2 Plugin Loader** tells the game to load `ImprovedGPSMarkers.dll`.
+2. The plugin waits until the game engine is fully running. The game actually starts twice, and
+   the first start is a short launcher, so the plugin ignores that one.
+3. It opens its log file (see [Troubleshooting](TROUBLESHOOTING.md)).
+4. It switches on its two **features**, but only after checking that every part of the game each
+   one relies on still exists:
+   - **Render:** draws your markers in their chosen style on the HUD.
+   - **Editor:** adds the style picker to the GPS screen.
+
+   If a game update has changed something a feature needs, that feature stays **off**, and the
+   log says exactly what's missing. The game and the other feature carry on as normal, so the
+   plugin can't crash the game because of an update.
+
+## What happens when you pick a style
+
+```
+ GPS screen                         The marker                       HUD
+ ┌──────────────────────┐  click    ┌──────────────────────┐  every   ┌──────────────┐
+ │ TEXT COLOUR  ■■■■... │ ───────►  │ Colour   (game's)    │  frame   │   ◆  Base    │
+ │ ICON COLOUR  =●●●... │           │ Icon     (game's)    │ ───────► │   1.2 km     │
+ │ ICON         ◆▲●...  │           │ Description + tag    │          └──────────────┘
+ │ SIZE    S M L XL AUTO│           │   [igm size=auto ...]│
+ └──────────────────────┘           └──────────────────────┘
+```
+
+- **Text colour** is stored in the marker's own **colour**, a setting the game already has.
+- **Icon** is stored in the marker's own **icon** setting.
+- **Size** and **icon colour** have no place in the game's marker, so they're stored as a short
+  tag at the end of the marker's **description**, for example `[igm size=1.4 icon=FF8A1F]`.
+
+Because everything is stored inside the marker, the game saves your styles with the world, and
+in multiplayer it sends them to the server exactly as it does when you rename a marker. The
+plugin has **no save file of its own**, and it never sends anything anywhere itself.
+
+Players who don't have the plugin see your markers with the chosen icon and text colour. The
+icon itself is plain white at normal size for them, as in the normal game.
+
+## How the HUD drawing works
+
+Each frame, the game draws every marker in two steps: first the icon, then the name and
+distance next to it. For each of **your personal** markers, the plugin steps in:
+
+1. **Before the marker is drawn,** it reads the marker's tag and adjusts the icon size for that
+   one marker. With **AUTO**, the size depends on how far away the marker is: about twice
+   normal size within 50 m, shrinking smoothly to 0.7× at 20 km and beyond.
+2. **When the icon is drawn,** it draws it in the chosen colour instead of white.
+3. **The name and distance** are then drawn by the game as usual, in the text colour.
+
+Mission markers, system markers, groups of overlapping markers, and anything other plugins
+draw are left completely alone.
+
+## Safety nets built in
+
+| Risk | What the plugin does |
+|---|---|
+| A game update changes something the plugin uses | The affected feature switches off and the log explains why; nothing crashes. |
+| An error in the plugin's own code | It's caught; that feature switches off; the game keeps running. |
+| A marker has an icon the game doesn't actually have, which would crash the game when drawn | The default icon is drawn instead, and the marker is quietly fixed. |
+| A marker description crafted to slow the plugin down | Reading the tag is given 50 milliseconds at most, after which the marker uses normal settings. |
+| Changing markers that aren't yours | Only personal, editable markers can be changed, and this is checked again just before each change. |
+| Clashing with other plugins | No keyboard keys are used; it has its own Harmony name and uses the same Harmony version as other loader plugins. |
+
+## Where things are in the code
+
+Every file starts with an **IN PLAIN ENGLISH** section explaining what it does.
+
+| File | What it's for |
+|---|---|
+| `ImprovedGPSMarkersPlugin.cs` | The front door: waits for the game, opens the log, switches the features on. |
+| `MarkerStyle.cs` | The rules: the 12 colours, the sizes, the distance formula, and reading and writing the `[igm …]` tag. |
+| `Game/Hooks.cs` | The list of the two features. |
+| `Game/MarkerRender.cs` | Drawing your markers on the HUD in colour and at the right size. |
+| `Game/StylePanel.cs` | The style picker on the GPS screen. |
+| `Game/IconCatalog.cs` | Which icons are offered (only images the game really has). |
+| `SE2Core/` | A small shared safety library: the log, and switching features on only when safe. |
+| `tools/find-game.ps1` | Used only when **building**: finds where Steam installed the game. |
+| `ImprovedGPSMarkers.csproj` | The build recipe: what to compile and how to lay out the loader folder. |
+
+### Words you'll see in the code
+
+- **Hook, prefix, postfix:** a hook is a place where the plugin asks the game to run some of the
+  plugin's code. A *prefix* runs just before a game function, and a *postfix* just after.
+- **Harmony:** the standard, widely used library that plugins use to add hooks.
+- **Thread:** a separate line of work running at the same time as others. The HUD, the screens
+  and the game itself each run on their own thread. Game data is only ever changed on the game's
+  main thread.
+- **GUID:** a long unique ID the game uses to name each image, for example
+  `3028b8a5-ea46-402a-9317-ee0cadc8a87d`.
+- **Personal marker:** a marker you created and can edit. In the code it's called `Editable`.

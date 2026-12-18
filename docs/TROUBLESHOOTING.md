@@ -1,0 +1,63 @@
+# Troubleshooting
+
+## Where the logs are
+
+| Log | Folder |
+|---|---|
+| This plugin | `%APPDATA%\SpaceEngineers2\ImprovedGPSMarkers\` (the newest file is the latest game) |
+| The game | `%APPDATA%\SpaceEngineers2\Temp\Logs\` |
+
+To open a folder, paste its path into the address bar of File Explorer.
+
+## Reading the plugin log
+
+A healthy start looks like this:
+
+```
+[ImprovedGPSMarkers] Plugin loaded (v0.1.0.0).
+[ImprovedGPSMarkers] Reference check: checked 38 game types and 52 game members, 0 changed
+[ImprovedGPSMarkers] game 4.1.1.97
+[ImprovedGPSMarkers] Feature "Coloured, sized personal marker icons (HUD)": ON (3 hooks)
+[ImprovedGPSMarkers] Feature "Marker style picker (GPS screen)": ON (1 hooks)
+[ImprovedGPSMarkers] Style panel added to the GPS marker detail.
+[ImprovedGPSMarkers] Icon picker: 6 icons.
+[ImprovedGPSMarkers] Tint hook live (first personal marker drawn).
+```
+
+| Line | Meaning |
+|---|---|
+| `Plugin loaded` | The loader loaded the plugin and the game engine is running. |
+| `Reference check: … 0 changed` | Every part of the game the plugin uses is still there. |
+| `Feature "…": ON` | That feature is working. |
+| `Feature "…": OFF - <reason>` | That feature is switched off, usually after a game update. The reason says what's missing. Everything else keeps working. |
+| `Style panel added …` | The picker was added to the GPS screen. |
+| `Icon picker: N icons` | How many icons are offered. |
+| `Icon … is not a registered texture … not offered` | The game lists an image it doesn't actually have, so it's skipped. This is harmless. |
+| `A personal marker had icon …, reset to the default personal icon` | A marker had an icon the game can't draw, so it was fixed automatically. |
+| `Tint hook live` / `Size hook live` / `Distance size live` | Confirms the HUD drawing works (each is shown once). |
+
+## Common questions
+
+**I don't see the style picker.**
+Open the map, go to the **GPS** tab and select one of **your own** markers. Mission and system
+markers can't be edited, so the picker stays hidden for them. If it still doesn't appear, check
+the log for `Feature "Marker style picker (GPS screen)": OFF`.
+
+**The marker list on the left still shows the old icon.**
+The list may only refresh after you reopen the GPS screen. The HUD changes immediately.
+
+**My friends don't see my colours on the icons.**
+Players without the plugin see your chosen icon and text colour, but the icon itself stays white
+and at normal size.
+
+**After a game update, something stopped working.**
+Check the log for `OFF` lines. The plugin switches off only the parts the update affected.
+Report the `OFF` line on the project's GitHub page.
+
+## Reporting a bug
+
+Please include:
+
+- what you did and what you expected to happen;
+- the newest plugin log, which already has your Windows user name removed;
+- your game version, which is shown in the log.
