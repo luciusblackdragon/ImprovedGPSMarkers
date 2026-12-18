@@ -14,7 +14,7 @@ To open a folder, paste its path into the address bar of File Explorer.
 A healthy start looks like this:
 
 ```
-[ImprovedGPSMarkers] Plugin loaded (v0.1.0.0).
+[ImprovedGPSMarkers] Plugin loaded (v0.1.1.0).
 [ImprovedGPSMarkers] Reference check: checked 38 game types and 52 game members, 0 changed
 [ImprovedGPSMarkers] game 4.1.1.97
 [ImprovedGPSMarkers] Feature "Coloured, sized personal marker icons (HUD)": ON (3 hooks)
