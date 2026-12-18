@@ -3,6 +3,15 @@
 The version number goes up with every change. It is set in `<Version>` in
 `ImprovedGPSMarkers.csproj` and shown by the SE2 Plugin Loader.
 
+## 0.1.3
+
+- **Fixed: waypoint button off the screen.** WAYPOINT is now at the top of the style section,
+  and the section fits any screen size: rows wrap on a narrow panel and it scrolls if there
+  isn't room for all of it.
+- **AUTO size range is now one setting for all markers**, under the new ⚙ cog at the top right
+  of the style section. It's saved in a small settings file on your PC. Distances saved in
+  markers by 0.1.2 are ignored and removed the next time the marker is changed.
+
 ## 0.1.2
 
 - **AUTO size reworked:** now switches between L (close), M (in between) and S (far away);

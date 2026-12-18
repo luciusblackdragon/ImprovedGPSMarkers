@@ -7,7 +7,8 @@ data.
 
 - **No internet:** the plugin never connects to the internet or any server, so it sends nothing.
 - **No personal data:** it collects nothing about you, your PC or your Steam account.
-- **One local log file:** the only file it writes is its own log, kept on your PC.
+- **Two small local files:** its own log, and a settings file holding the AUTO size range
+  (two numbers). Both stay on your PC.
 - **Changes only your own markers:** it only changes the style of personal markers, and only
   when you click in the style picker.
 - **No keys or input capture:** it doesn't listen to the keyboard or mouse outside its own panel.
@@ -20,13 +21,16 @@ data.
 | The game's own GPS settings and icon list | To offer only icons the game really has. |
 | Its own program file (`ImprovedGPSMarkers.dll`) | A start-up check that every part of the game it uses still exists. |
 
-It doesn't read your saves, documents, browser, other programs, or any other files.
+Besides its own settings file (read strictly: only `near` and `far`, only whole numbers in range,
+only a small file), it doesn't read your saves, documents, browser, other programs, or any other
+files.
 
 ## What the plugin writes
 
 | What | Where | Contents |
 |---|---|---|
 | A log file | `%APPDATA%\SpaceEngineers2\ImprovedGPSMarkers\ImprovedGPSMarkers_<date>_<time>_<number>.log` | Start-up messages, which features are ON or OFF, the game version, and any errors. |
+| A settings file | `%APPDATA%\SpaceEngineers2\ImprovedGPSMarkers\settings.txt` | Two lines: the AUTO size range in metres, e.g. `near=500` and `far=5000`. Nothing else. |
 | Your marker styles | Inside your markers, in the game's own world save | Colour, icon, and a short `[igm …]` tag such as `[igm size=1.4 icon=FF8A1F]`. |
 
 About the log:

@@ -11,10 +11,12 @@
 //   server. This plugin reuses them instead of inventing its own save file:
 //     - TEXT COLOUR  -> the marker's own colour (so players without the plugin still see it)
 //     - ICON         -> the marker's own icon
-//     - SIZE, a separate ICON COLOUR, the AUTO distances and the WAYPOINT flag have no
-//       place in the game's marker, so they are written as a short tag at the end of the
-//       marker's description, for example
-//           [igm size=1.4 icon=FF8A1F]      or      [igm size=auto near=500 far=5000 wp=1]
+//     - SIZE, a separate ICON COLOUR and the WAYPOINT flag have no place in the game's
+//       marker, so they are written as a short tag at the end of the marker's description,
+//       for example
+//           [igm size=1.4 icon=FF8A1F]      or      [igm size=auto wp=1]
+//     - The AUTO size distances apply to ALL markers, so they are kept in the plugin's own
+//       settings instead (see Settings.cs).
 //       "igm" stands for ImprovedGPSMarkers. The tag never leaves the marker, is never
 //       sent anywhere else, and contains only these settings.
 //
@@ -78,7 +80,8 @@ internal static class MarkerStyle
     //     closer than "near"            -> L (large)
     //     between "near" and "far"      -> M (normal)
     //     further than "far"            -> S (small)
-    // "near" and "far" can be set per marker on the GPS screen; these are the defaults.
+    // "near" and "far" are set once for all markers (the cog on the GPS screen, see
+    // Settings.cs); these are the defaults.
     // ---------------------------------------------------------------------------------
     public const int DefaultNear = 500, DefaultFar = 5000;   // metres
     public const int MinRange = 10, MaxRange = 10_000_000;   // 10 m to 10,000 km
@@ -131,12 +134,11 @@ internal static class MarkerStyle
     /// The settings the plugin keeps in the tag:
     ///   Size      1 = normal, or AutoSize
     ///   IconColor empty = "same as the text colour"
-    ///   Near/Far  the AUTO distances in metres
     ///   Waypoint  is this the player's active waypoint?
     /// </summary>
-    public readonly record struct Extra(float Size, ColorSRGB? IconColor, int Near = DefaultNear, int Far = DefaultFar, bool Waypoint = false)
+    public readonly record struct Extra(float Size, ColorSRGB? IconColor, bool Waypoint = false)
     {
-        /// <summary>No tag: normal size, icon the same colour as the text, default AUTO distances.</summary>
+        /// <summary>No tag: normal size, icon the same colour as the text.</summary>
         public static readonly Extra None = new(1f, null);
         public bool IsAuto => Size == AutoSize;
     }
@@ -177,7 +179,6 @@ internal static class MarkerStyle
 
         float size = 1f;
         ColorSRGB? icon = null;
-        int near = DefaultNear, far = DefaultFar;
         bool waypoint = false;
         try
         {
@@ -201,13 +202,8 @@ internal static class MarkerStyle
                     else if (key == "icon" && val.Length == 6 &&
                              int.TryParse(val, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int rgb))
                         icon = new ColorSRGB((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
-                    // AUTO distances: whole metres, within the allowed range.
-                    else if (key is "near" or "far" &&
-                             int.TryParse(val, NumberStyles.None, CultureInfo.InvariantCulture, out int d) &&
-                             d >= MinRange && d <= MaxRange)
-                    {
-                        if (key == "near") near = d; else far = d;
-                    }
+                    // ("near" and "far" from older versions are ignored: the range is now one
+                    // setting for all markers. They disappear the next time the marker is changed.)
                     else if (key == "wp" && val == "1")
                         waypoint = true;
                     // Any other name is ignored.
@@ -216,12 +212,10 @@ internal static class MarkerStyle
         }
         catch (RegexMatchTimeoutException)
         {
-            size = 1f; icon = null; near = DefaultNear; far = DefaultFar; waypoint = false; // too slow: use normal settings
+            size = 1f; icon = null; waypoint = false; // too slow: use normal settings
         }
-        if (far <= near)
-            (near, far) = (DefaultNear, DefaultFar); // nonsense range: use the defaults
 
-        var extra = new Extra(size, icon, near, far, waypoint);
+        var extra = new Extra(size, icon, waypoint);
         if (Cache.Count > 512)
             Cache.Clear();
         Cache[description] = extra;
@@ -243,11 +237,6 @@ internal static class MarkerStyle
         if (extra.IsAuto) parts.Add("size=auto");
         else if (Math.Abs(extra.Size - 1f) > 0.001f) parts.Add("size=" + extra.Size.ToString("0.##", CultureInfo.InvariantCulture));
         if (extra.IconColor is { } c) parts.Add($"icon={c.R:X2}{c.G:X2}{c.B:X2}");
-        if (extra.Near != DefaultNear || extra.Far != DefaultFar)
-        {
-            parts.Add("near=" + extra.Near.ToString(CultureInfo.InvariantCulture));
-            parts.Add("far=" + extra.Far.ToString(CultureInfo.InvariantCulture));
-        }
         if (extra.Waypoint) parts.Add("wp=1");
         if (parts.Count == 0)
             return rest;
@@ -263,9 +252,6 @@ internal static class MarkerStyle
 
     /// <summary>The description with only the size changed.</summary>
     public static string WithSize(string? description, float size) => Write(description, Read(description) with { Size = size });
-
-    /// <summary>The description with only the AUTO distances changed.</summary>
-    public static string WithRange(string? description, int near, int far) => Write(description, Read(description) with { Near = near, Far = far });
 
     /// <summary>The description with only the waypoint flag changed.</summary>
     public static string WithWaypoint(string? description, bool on) => Write(description, Read(description) with { Waypoint = on });

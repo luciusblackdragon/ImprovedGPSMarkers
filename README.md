@@ -12,8 +12,9 @@ where you got it, and back up any save you care about first.
 
 ## Privacy in one line
 
-No internet access, no personal data collected, and the only file it writes is its own local log,
-with no marker names and your Windows user name removed. See
+No internet access and no personal data collected. The only files it writes are its own local
+log (no marker names, Windows user name removed) and a two-line settings file for the AUTO size
+range. See
 [Privacy and security](docs/PRIVACY-AND-SECURITY.md).
 
 ## Install (SE2 Plugin Loader)
@@ -42,17 +43,21 @@ Mission, contract and other system markers are read-only and are not changed.
   its off-screen arrow.
 - **Icon**: choose from the game's own GPS and station icons.
 - **Size**: Small, Normal, Large or Huge icon on the HUD, or **AUTO**: Large when close, Normal in
-  between, Small far away. With AUTO, an **Auto range** row lets you set both distances
-  (defaults 500 m and 5 km; type e.g. `800m` or `1.5km` and press Enter).
-- **Waypoint**: switch it **ON** to make the marker your active waypoint. On the HUD it's drawn
+  between, Small far away.
+- **⚙ Settings** (the cog at the top right of the style section): the **AUTO size range** for all
+  markers at once - "L within" and "S beyond" (defaults 500 m and 5 km; type e.g. `800m` or
+  `1.5km` and press Enter).
+- **Waypoint** (at the top of the style section): switch it **ON** to make the marker your active waypoint. On the HUD it's drawn
   slightly larger with a slow, gentle pulse, so you can pick it out among your other markers,
   including its arrow at the screen edge when it's out of view. Only one marker can be the waypoint;
   turning it on for another switches the old one off.
 - Colour and icon are stored in the marker itself, so they are saved with the world and kept
   in multiplayer. Players without the plugin see your chosen icon and coloured text, but a
   plain white icon at normal size.
-- Size, icon colour, the AUTO range and the waypoint switch are stored as a short `[igm …]` tag
-  at the end of the marker's description.
+- Size, icon colour and the waypoint switch are stored as a short `[igm …]` tag at the end of
+  the marker's description. The AUTO size range is one setting for all markers, saved on your PC.
+- The style section fits any screen size: rows wrap on a narrow panel, and it scrolls if there
+  isn't room for all of it.
 
 ## Keys
 

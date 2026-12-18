@@ -134,7 +134,7 @@ internal static class MarkerRender
         float scale = extra.Size;
         if (extra.IsAuto)
         {
-            scale = MarkerStyle.DistanceScale(distance, extra.Near, extra.Far);
+            scale = MarkerStyle.DistanceScale(distance, Settings.Near, Settings.Far); // one range for all markers
             if (!_loggedAuto) { _loggedAuto = true; Log.Write($"Distance size live (first marker {distance:0} m -> x{scale:0.00})."); }
         }
         // Final safety check: only ever apply a sensible, real number as a size.

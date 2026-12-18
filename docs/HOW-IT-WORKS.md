@@ -40,9 +40,12 @@ style on the HUD.
 
 - **Text colour** is stored in the marker's own **colour**, a setting the game already has.
 - **Icon** is stored in the marker's own **icon** setting.
-- **Size**, **icon colour**, the **AUTO range** and the **waypoint** switch have no place in the
-  game's marker, so they're stored as a short tag at the end of the marker's **description**,
-  for example `[igm size=1.4 icon=FF8A1F]` or `[igm size=auto near=500 far=5000 wp=1]`.
+- **Size**, **icon colour** and the **waypoint** switch have no place in the game's marker, so
+  they're stored as a short tag at the end of the marker's **description**, for example
+  `[igm size=1.4 icon=FF8A1F]` or `[igm size=auto wp=1]`.
+- The **AUTO size range** applies to every marker, so it's one setting (the ⚙ cog), saved in
+  `%APPDATA%\SpaceEngineers2\ImprovedGPSMarkers\settings.txt` as two lines such as `near=500`
+  and `far=5000` (see `Settings.cs`).
 
 Because everything is stored inside the marker, the game saves your styles with the world, and
 in multiplayer it sends them to the server exactly as it does when you rename a marker. The

@@ -3,16 +3,18 @@
 // -------------------------------------------------------------------------------------
 // IN PLAIN ENGLISH
 //   When you open the map and go to the GPS tab, the game shows a detail panel for the
-//   selected marker (its name and coordinates). This file adds a "style" section under
-//   it with four rows of clickable tiles:
+//   selected marker (its name and coordinates). This file adds a "style" section under it:
+//       WAYPOINT     - at the top: ON makes this your one active waypoint (see Game\Waypoint.cs)
+//       ⚙ (cog)      - top right: settings for ALL markers - the AUTO size range
+//                      (L closer than the first distance, S further than the second, M between)
 //       TEXT COLOUR  - 12 colours for the marker's name and distance
 //       ICON COLOUR  - "=" (same as the text) or one of the 12 colours, for the icon
 //       ICON         - the icons the game has (see Game\IconCatalog.cs)
 //       SIZE         - S, M, L, XL, or AUTO (by distance)
-//       AUTO RANGE   - only shown with AUTO: the distances where it switches size
-//                      (L closer than the first, S further than the second, M between)
-//       WAYPOINT     - ON makes this your one active waypoint (see Game\Waypoint.cs)
 //   The tile matching the marker's current style has a white outline.
+//
+//   The section fits whatever screen size you play at: rows wrap onto more lines when the
+//   panel is narrow, and if it's still taller than the space left on screen it scrolls.
 //
 //   The section only appears for YOUR PERSONAL markers. Mission and system markers
 //   can't be edited, so for those it stays hidden.
@@ -96,8 +98,8 @@ internal static class StylePanel
         var view = new View(detail);
         grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
         grid.Height = double.NaN; // the game fixed the panel's height; let it grow to fit the new row
-        Grid.SetRow(view.Root, grid.RowDefinitions.Count - 1);
-        grid.Children.Add(view.Root);
+        Grid.SetRow(view.Host, grid.RowDefinitions.Count - 1);
+        grid.Children.Add(view.Host);
         Log.Write("Style panel added to the GPS marker detail.");
     }
 
@@ -115,20 +117,21 @@ internal static class StylePanel
         private readonly IBrush Muted = new SolidColorBrush(Color.FromArgb(0xB0, 0xC8, 0xD2, 0xDC));
 
         // ---- The pieces of the section.
-        public readonly StackPanel Root;            // the whole section, rows stacked top to bottom
+        public readonly ScrollViewer Host;          // what goes into the game's panel: scrolls if the screen is short
+        private readonly StackPanel Root;           // the whole section, rows stacked top to bottom
         private readonly GPSMarkerDetail _detail;   // the game's panel it sits in
         private readonly WrapPanel _colors = new() { Orientation = Orientation.Horizontal };     // TEXT COLOUR row
         private readonly WrapPanel _iconColors = new() { Orientation = Orientation.Horizontal }; // ICON COLOUR row ([0] is "=")
         private readonly WrapPanel _icons = new() { Orientation = Orientation.Horizontal };      // ICON row
-        private readonly StackPanel _sizes = new() { Orientation = Orientation.Horizontal };     // SIZE row
-        private readonly StackPanel _range = new() { Orientation = Orientation.Horizontal, Spacing = 6 }; // AUTO RANGE row
-        private readonly TextBlock _rangeHeader;
+        private readonly WrapPanel _sizes = new() { Orientation = Orientation.Horizontal };      // SIZE row
+        private readonly WrapPanel _range = new() { Orientation = Orientation.Horizontal };      // AUTO RANGE row (in the cog's settings)
+        private readonly StackPanel _settings = new() { Spacing = 4, IsVisible = false };      // what the cog opens
         private readonly TextBox _nearBox = new() { Width = 72, FontSize = 13 };   // "L within" distance
         private readonly TextBox _farBox = new() { Width = 72, FontSize = 13 };    // "S beyond" distance
         private readonly TextBlock _waypointText = new() { FontSize = 13, FontWeight = FontWeight.SemiBold,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         private Border _waypointTile = null!;
-        private GPSMarker? _rangeMarker;   // the marker the AUTO RANGE boxes are being edited for
+        private Border _cogTile = null!;
 
         // ---- What it's currently showing.
         private GPSViewModel? _vm;        // the game's GPS screen data (which marker is selected, etc.)
@@ -141,7 +144,36 @@ internal static class StylePanel
         public View(GPSMarkerDetail detail)
         {
             _detail = detail;
-            Root = new StackPanel { Margin = new Thickness(8, 4, 8, 8), Spacing = 4, IsVisible = false };
+            Root = new StackPanel { Margin = new Thickness(8, 4, 8, 8), Spacing = 4 };
+            Host = new ScrollViewer
+            {
+                Content = Root, IsVisible = false,
+                HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+                VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            };
+
+            // Top line: WAYPOINT on the left (always in view), the settings cog on the right.
+            var top = new DockPanel { LastChildFill = false };
+            _cogTile = Tile(new TextBlock { Text = "⚙", FontSize = 16, Foreground = Selected,
+                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                "Settings for all markers (AUTO size range)", ToggleSettings);
+            DockPanel.SetDock(_cogTile, Dock.Right);
+            top.Children.Add(_cogTile);
+            var wpLabel = Header("WAYPOINT");
+            wpLabel.VerticalAlignment = VerticalAlignment.Center;
+            wpLabel.Margin = new Thickness(0, 0, 8, 4);
+            top.Children.Add(wpLabel);
+            _waypointTile = Tile(_waypointText, "Make this your active waypoint (one at a time). It is drawn slightly larger with a gentle pulse on the HUD.",
+                () => Apply(Waypoint.Toggle));
+            _waypointTile.Width = 56;
+            top.Children.Add(_waypointTile);
+            Root.Children.Add(top);
+
+            // The cog's settings: the AUTO size range, shared by every marker set to AUTO.
+            _settings.Children.Add(Header("AUTO SIZE RANGE · ALL MARKERS"));
+            _settings.Children.Add(_range);
+            Root.Children.Add(_settings);
+
             Root.Children.Add(Header("TEXT COLOUR"));
             Root.Children.Add(_colors);
             Root.Children.Add(Header("ICON COLOUR"));
@@ -150,10 +182,6 @@ internal static class StylePanel
             Root.Children.Add(_icons);
             Root.Children.Add(Header("SIZE"));
             Root.Children.Add(_sizes);
-            _rangeHeader = Header("AUTO RANGE");
-            Root.Children.Add(_rangeHeader);
-            Root.Children.Add(_range);
-            Root.Children.Add(Header("WAYPOINT"));
 
             // TEXT COLOUR: square swatches. Clicking sets the marker's own colour.
             for (int i = 0; i < MarkerStyle.Palette.Length; i++)
@@ -195,10 +223,14 @@ internal static class StylePanel
 
             // AUTO RANGE: "L within [500 m]   S beyond [5 km]". A typed distance is applied when you
             // press Enter or click elsewhere; anything that isn't a sensible distance is undone.
-            _range.Children.Add(Label("L within"));
-            _range.Children.Add(_nearBox);
-            _range.Children.Add(Label("S beyond"));
-            _range.Children.Add(_farBox);
+            // Each label stays with its box when the row wraps on a narrow panel.
+            foreach (var (text, box) in new[] { ("L within", _nearBox), ("S beyond", _farBox) })
+            {
+                var pair = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 12, 4) };
+                pair.Children.Add(Label(text));
+                pair.Children.Add(box);
+                _range.Children.Add(pair);
+            }
             ToolTip.SetTip(_nearBox, "Large icon when closer than this. Type e.g. 500, 800m, 1.5km");
             ToolTip.SetTip(_farBox, "Small icon when further than this. Normal size in between.");
             foreach (var box in new[] { _nearBox, _farBox })
@@ -211,23 +243,17 @@ internal static class StylePanel
                     e.Handled = true;
                     _feature.Run(CommitRange);
                 }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-                // Remember which marker you started typing for, so the distance can't end up on
-                // a different marker if the selection changes before the box loses focus.
-                box.GotFocus += (_, _) => _rangeMarker = _marker;
                 box.LostFocus += (_, _) => _feature.Run(CommitRange);
             }
-
-            // WAYPOINT: one switch. Only one marker can be the active waypoint at a time.
-            _waypointTile = Tile(_waypointText, "Make this your active waypoint (one at a time). It is drawn slightly larger with a gentle pulse on the HUD.",
-                () => Apply(Waypoint.Toggle));
-            _waypointTile.Width = 56;
-            Root.Children.Add(_waypointTile);
 
             // (The ICON row is filled in later, by BuildIcons, once the game's icon list is known.)
 
             // Only follow the game's data while the panel is on screen. Markers live longer than
             // the GPS screen, so staying connected to them would keep this panel in memory forever.
             detail.DataContextChanged += (_, _) => _feature.Run(() => { if (_attached) BindVm(_detail.DataContext as GPSViewModel); });
+            // Keep the section within the screen: never taller than the space below its top edge.
+            Host.LayoutUpdated += (_, _) => _feature.Run(FitToScreen);
+            Settings.Preload(); // read the AUTO range now, on the screen thread, not later in the HUD
             detail.AttachedToVisualTree += (_, _) => _feature.Run(() =>
             {
                 _attached = true;
@@ -254,29 +280,56 @@ internal static class StylePanel
             new() { Text = text, FontSize = 13, Foreground = Muted, VerticalAlignment = VerticalAlignment.Center };
 
         /// <summary>
-        /// Applies the distances typed in the AUTO RANGE boxes. If either isn't a sensible distance,
-        /// or "S beyond" isn't further than "L within", nothing changes and the boxes show the
-        /// marker's current values again.
+        /// Applies the distances typed in the AUTO RANGE boxes to ALL markers (see Settings.cs). If
+        /// either isn't a sensible distance, or "S beyond" isn't further than "L within", nothing
+        /// changes and the boxes show the current values again.
         /// </summary>
         private void CommitRange()
         {
-            var m = _rangeMarker ?? _marker;
-            if (m == null)
-                return;
-            var current = MarkerStyle.Read(m.Description);
             if (MarkerStyle.TryParseDistance(_nearBox.Text, out int near) &&
-                MarkerStyle.TryParseDistance(_farBox.Text, out int far) && far > near)
+                MarkerStyle.TryParseDistance(_farBox.Text, out int far) && far > near &&
+                (near == Settings.Near && far == Settings.Far || Settings.SetRange(near, far)))
             {
-                if (near != current.Near || far != current.Far)
-                    ApplyTo(m, x => x.Description = MarkerStyle.WithRange(x.Description, near, far));
                 _nearBox.Text = MarkerStyle.FormatDistance(near);
                 _farBox.Text = MarkerStyle.FormatDistance(far);
             }
             else
-            {
-                _nearBox.Text = MarkerStyle.FormatDistance(current.Near);
-                _farBox.Text = MarkerStyle.FormatDistance(current.Far);
-            }
+                ShowRange();
+        }
+
+        private void ShowRange()
+        {
+            if (!_nearBox.IsFocused) _nearBox.Text = MarkerStyle.FormatDistance(Settings.Near);
+            if (!_farBox.IsFocused) _farBox.Text = MarkerStyle.FormatDistance(Settings.Far);
+        }
+
+        /// <summary>The cog was clicked: show or hide the settings for all markers.</summary>
+        private void ToggleSettings()
+        {
+            _settings.IsVisible = !_settings.IsVisible;
+            if (_settings.IsVisible) ShowRange();
+            Mark(_cogTile, _settings.IsVisible);
+        }
+
+        /// <summary>
+        /// Limits the section's height to the space left between its top edge and the bottom of
+        /// the window, so on a small screen it scrolls instead of running off the bottom.
+        /// </summary>
+        private void FitToScreen()
+        {
+            if (!Host.IsVisible || TopLevel.GetTopLevel(Host) is not { } top)
+                return;
+            var at = Host.TranslatePoint(new Point(0, 0), top);
+            var below = Host.TranslatePoint(new Point(0, 100), top);
+            if (at == null || below == null)
+                return;
+            // How much the screen is scaled between this panel and the window (1 = not at all), so
+            // the room left on screen is turned into the panel's own units.
+            double scale = (below.Value.Y - at.Value.Y) / 100;
+            if (!(scale > 0.05)) scale = 1;
+            double room = Math.Max(140, (top.Bounds.Height - at.Value.Y - 24) / scale);
+            if (double.IsFinite(room) && Math.Abs(Host.MaxHeight - room) > 2)
+                Host.MaxHeight = room; // changes only when the room changes, so this settles at once
         }
 
         /// <summary>Once on screen, uses the game's own label colour for the headings, so they match.</summary>
@@ -349,7 +402,7 @@ internal static class StylePanel
                 if (!IconCatalog.IsRegistered(_marker.Icon))
                     MarkerRender.Repair(_marker); // its icon can't be drawn: fix it (see MarkerRender.cs)
             }
-            Root.IsVisible = _marker != null;
+            Host.IsVisible = _marker != null;
             Highlight();
         }
 
@@ -405,10 +458,8 @@ internal static class StylePanel
             // SIZE
             for (int i = 0; i < _sizes.Children.Count; i++)
                 Mark(_sizes.Children[i], Math.Abs(MarkerStyle.Sizes[i].Scale - extra.Size) < 0.01f);
-            // AUTO RANGE: only shown for AUTO; the boxes aren't overwritten while you're typing in them.
-            _rangeHeader.IsVisible = _range.IsVisible = extra.IsAuto;
-            if (!_nearBox.IsFocused) _nearBox.Text = MarkerStyle.FormatDistance(extra.Near);
-            if (!_farBox.IsFocused) _farBox.Text = MarkerStyle.FormatDistance(extra.Far);
+            // AUTO RANGE (in the cog's settings): the boxes aren't overwritten while you're typing in them.
+            ShowRange();
             // WAYPOINT
             bool active = extra.Waypoint && (Waypoint.Active == null || Waypoint.IsActive(m));
             _waypointText.Text = active ? "ON" : "OFF";
