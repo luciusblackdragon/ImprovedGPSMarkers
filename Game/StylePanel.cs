@@ -9,13 +9,14 @@
 //                      ship's antenna marker is hidden while you pilot it
 //       TEXT COLOUR  - 12 colours for the marker's name and distance
 //       ICON COLOUR  - "=" (same as the text) or one of the 12 colours, for the icon
-//       ICON         - the icons the game has (see Game\IconCatalog.cs)
+//       ICON         - ten icons (see Game/IconCatalog.cs)
 //       SIZE         - S, M, L or XL
 //   The tile matching the marker's current style has a white outline.
 //
-//   The panel is made wider and as tall as it needs to be, so every row fits on one line
-//   and the game's panel background reaches down behind the new rows. On a small screen,
-//   if it would run off the bottom, the new rows scroll instead.
+//   The panel keeps the game's own width, so it never reaches further across the screen
+//   than the game's panel does. Every row is sized to fit on one line of it, and the
+//   game's panel background is stretched down behind the new rows. On a small screen, if
+//   it would still run off the bottom, the new rows scroll instead.
 //
 //   The game only shows this panel for YOUR PERSONAL markers. Mission and system markers
 //   can't be edited, so there is nothing to change for those.
@@ -88,9 +89,6 @@ internal static class StylePanel
         }
     });
 
-    // The panel's new width. The game's is 350; 550 lets the longest icon group (16 tiles) sit on one line,
-    // with room to spare for a scroll bar on a small screen.
-    private const double PanelWidth = 550;
     // The height the game gives the panel's background (GPSView: the "PrimaryPanel" behind it).
     private const double GameBackHeight = 235;
 
@@ -105,7 +103,6 @@ internal static class StylePanel
         var view = new View(detail, grid);
         grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
         grid.Height = double.NaN; // the game fixed the panel's height; let it grow to fit the new row
-        grid.Width = PanelWidth;  // ...and make it wide enough for every row to fit on one line
         Grid.SetRow(view.Host, grid.RowDefinitions.Count - 1);
         grid.Children.Add(view.Host);
         // The cog: top line of the panel (beside the "marker name" heading), right-hand end.
@@ -133,7 +130,7 @@ internal static class StylePanel
         private readonly GPSMarkerDetail _detail;   // the game's panel it sits in
         private readonly WrapPanel _colors = new() { Orientation = Orientation.Horizontal };     // TEXT COLOUR row
         private readonly WrapPanel _iconColors = new() { Orientation = Orientation.Horizontal }; // ICON COLOUR row ([0] is "=")
-        private readonly StackPanel _icons = new() { Spacing = 2 };                              // ICON rows, one per group
+        private readonly WrapPanel _icons = new() { Orientation = Orientation.Horizontal };      // ICON row
         private readonly List<Border> _iconTiles = new();                                        // every icon tile, in the same order as _iconSet
         private readonly WrapPanel _sizes = new() { Orientation = Orientation.Horizontal };      // SIZE row
         private readonly StackPanel _settings = new() { Spacing = 4, IsVisible = false };      // what the cog opens
@@ -217,26 +214,26 @@ internal static class StylePanel
                 var (name, c) = MarkerStyle.Palette[i];
                 var swatch = new Border
                 {
-                    Width = 18, Height = 18, CornerRadius = new CornerRadius(2),
+                    Width = 14, Height = 14, CornerRadius = new CornerRadius(2),
                     Background = new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B)),
                 };
-                _colors.Children.Add(Tile(swatch, name, () => Apply(m => m.Color = c)));
+                _colors.Children.Add(Small(Tile(swatch, name, () => Apply(m => m.Color = c))));
             }
 
             // ICON COLOUR: "=" first (use the text colour), then round swatches. Clicking stores
             // the icon colour in the marker's description tag (see MarkerStyle.cs).
             var same = new TextBlock { Text = "=", FontSize = 15, FontWeight = FontWeight.SemiBold, Foreground = Selected,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            _iconColors.Children.Add(Tile(same, "Same as text colour", () => Apply(m => m.Description = MarkerStyle.WithIconColor(m.Description, null))));
+            _iconColors.Children.Add(Small(Tile(same, "Same as text colour", () => Apply(m => m.Description = MarkerStyle.WithIconColor(m.Description, null)))));
             for (int i = 0; i < MarkerStyle.Palette.Length; i++)
             {
                 var (name, c) = MarkerStyle.Palette[i];
                 var swatch = new Border
                 {
-                    Width = 18, Height = 18, CornerRadius = new CornerRadius(9), // round, to tell this row apart
+                    Width = 14, Height = 14, CornerRadius = new CornerRadius(7), // round, to tell this row apart
                     Background = new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B)),
                 };
-                _iconColors.Children.Add(Tile(swatch, name, () => Apply(m => m.Description = MarkerStyle.WithIconColor(m.Description, c))));
+                _iconColors.Children.Add(Small(Tile(swatch, name, () => Apply(m => m.Description = MarkerStyle.WithIconColor(m.Description, c)))));
             }
 
             // SIZE: text buttons. Clicking stores the size in the marker's description tag.
@@ -334,6 +331,19 @@ internal static class StylePanel
             double wanted = Math.Max(GameBackHeight, Math.Ceiling(_grid.Bounds.Height));
             if (double.IsFinite(wanted) && Math.Abs(_back.Height - wanted) > 1)
                 _back.Height = wanted; // changes only when the panel's height changes, so this settles at once
+        }
+
+        /// <summary>
+        /// Shrinks a tile to the size used for colour swatches: 22 wide with a gap of 3, so that
+        /// the longest row ("=" and the 12 colours, 13 tiles) is 325 wide and fits on one line of
+        /// the game's 350-wide panel.
+        /// </summary>
+        private static Border Small(Border tile)
+        {
+            tile.Width = 22;
+            tile.Height = 22;
+            tile.Margin = new Thickness(0, 0, 3, 3);
+            return tile;
         }
 
         /// <summary>The words on a wide tile.</summary>
@@ -466,9 +476,9 @@ internal static class StylePanel
         }
 
         /// <summary>
-        /// Fills the ICON rows, one row per group (points of interest, ships, bases...), each
-        /// with a small label. Each icon's picture is loaded first; any icon whose picture can't
-        /// be loaded is left out, so every icon offered is one the game can really draw.
+        /// Fills the ICON row. Each icon's picture is loaded first; any icon whose picture can't
+        /// be loaded is left out, so every icon offered is one the game can really draw. Ten tiles
+        /// of 28 with a gap of 4 are 320 wide: one line of the game's 350-wide panel.
         /// </summary>
         private void BuildIcons(GPSMarkersConfiguration? config)
         {
@@ -476,26 +486,17 @@ internal static class StylePanel
             var shown = new List<ResourceHandle<TextureAsset>>();
             _icons.Children.Clear();
             _iconTiles.Clear();
-            string? group = null;
-            WrapPanel? row = null;
-            foreach (var (handle, groupName, name) in candidates)
+            foreach (var (handle, name) in candidates)
             {
                 IImage? img = null;
                 try { img = MarkupImageConvert.Convert(handle) as IImage; }
                 catch (Exception ex) { Log.Write($"Icon {handle}: no preview ({ex.GetType().Name}) - not offered."); }
                 if (img == null)
                     continue;
-                if (row == null || groupName != group)
-                {
-                    group = groupName;
-                    _icons.Children.Add(new TextBlock { Text = groupName, FontSize = 10, Foreground = Muted, Margin = new Thickness(0, 2, 0, 0) });
-                    row = new WrapPanel { Orientation = Orientation.Horizontal };
-                    _icons.Children.Add(row);
-                }
                 shown.Add(handle);
                 var tile = Tile(new Image { Source = img, Width = 22, Height = 22 }, name, () => Apply(m => m.Icon = handle));
                 _iconTiles.Add(tile);
-                row.Children.Add(tile);
+                _icons.Children.Add(tile);
             }
             _iconSet = shown;
             Log.Write($"Icon picker: {_iconSet.Count} icons.");

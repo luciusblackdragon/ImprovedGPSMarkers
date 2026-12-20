@@ -122,7 +122,7 @@ A *hook* is a place where the plugin asks the game to also run some of the plugi
 | Render | `GPSMarkerHelpers.DrawIcon` (before) | Just before the game draws a marker's icon. The only hook that can replace game drawing: it returns false to skip the game's white icon, but only for one of your personal markers that is on screen. | HUD drawing thread |
 | Names | `GPSMarkerHelpers.DisplayMarker` (before) | Just before the game shows one marker or group. Swaps the game's "name only when aimed at" mode for its "always" mode, if you chose that. | HUD drawing thread |
 | OwnAntenna | Two cockpit steering functions (after), `GPSMarkerHelpers.DisplayMarker` (before) | While you pilot, and just before the game shows one marker or group. | Game thread, HUD drawing thread |
-| Editor | `GPSMarkerDetail` panel build (after) | When the game finishes building the GPS detail panel. Adds the cog and the style section, and makes the panel wider and taller. | Screen (UI) thread |
+| Editor | `GPSMarkerDetail` panel build (after) | When the game finishes building the GPS detail panel. Adds the cog and the style section, and makes the panel taller to fit them. | Screen (UI) thread |
 | List | `GPSView` screen build (after) | When the game finishes building the GPS screen. Adds the icon and colour mark to each marker's line in the list. | Screen (UI) thread |
 
 What each part reads and writes:
@@ -167,7 +167,7 @@ Every file starts with an **IN PLAIN ENGLISH** section explaining what it does.
 | `Game/MarkerRender.cs` | Drawing your markers on the HUD in colour and at the right size. |
 | `Game/StylePanel.cs` | The style picker and the cog button on the GPS screen. |
 | `Game/ListIcons.cs` | The icon and colour mark on each line of the GPS screen's marker list. |
-| `Game/IconCatalog.cs` | Which icons are offered, in their five groups (only pictures the game really has). |
+| `Game/IconCatalog.cs` | Which ten icons are offered (only pictures the game really has). |
 | `SE2Core/` | A small shared safety library: the log, and switching features on only when safe. |
 | `tools/find-game.ps1` | Used only when **building**: finds where Steam installed the game. |
 | `ImprovedGPSMarkers.csproj` | The build recipe: what to compile and how to lay out the loader folder. |

@@ -4,7 +4,7 @@ A Space Engineers 2 client plugin for the SE2 Plugin Loader. Give your personal 
 their own **colour**, **icon** and **size**, so a base, an ore field and a danger zone don't
 all look like the same marker. The GPS list shows each marker's icon and colours too.
 
-Author: Lucius Blackdragon. Current version: 0.2.0.
+Author: Lucius Blackdragon. Current version: 0.2.1.
 
 ## Before you run it
 
@@ -60,19 +60,19 @@ upright bar in its text colour, its icon, and a line under the icon in its icon 
 |---|---|
 | **Text colour** | 12 HUD colours for the marker's name and distance. |
 | **Icon colour** | `=` (same as the text colour, the default) or any of the 12 colours, for the icon and its off-screen arrow. |
-| **Icon** | 46 pictures in five groups: **points of interest** (pin, star, flag, target, warning, danger...), **ships**, **bases**, **asteroids and ore**, and **combat**. Hover over one to see its name. |
+| **Icon** | Ten icons: the game's own pin, objective, ore deposit, signal and danger symbols, plus a **ship** (a cockpit), a **base** (the colony symbol), an **asteroid** (a rock), a **point of interest** (a star) and a **warning** triangle. Hover over one to see its name. |
 | **Size** | **S** (small), **M** (normal), **L** (large) or **XL** (extra large). |
 | **Cog** (top right of the marker panel) | Settings for all markers: **marker names on the HUD** and **own ship antenna** (both explained below). |
 
 About the icons: every picture already ships with the game, so players without the plugin see
 your chosen icon too. The game has no ready-made "ship", "base" or "asteroid" marker symbols,
-so those groups use the closest pictures it has: a cockpit, a colony symbol, a rock, and so on.
-Some are full-colour pictures and not flat symbols. An icon colour other than white tints the
-whole picture, so leave the icon colour on `=` with white text, or pick white, to see a picture
-in its own colours.
+so those use the closest pictures it has. The ship and asteroid are full-colour pictures and
+not flat symbols. An icon colour other than white tints the whole picture, so leave the icon
+colour on `=` with white text, or pick white, to see a picture in its own colours.
 
-The marker panel is made wider and taller so everything fits without scrolling on a normal
-screen. On a small screen the style section scrolls if there is not enough room.
+The marker panel keeps the game's own width and every row fits on one line of it. The panel
+is made taller for the new rows; on a small screen the style section scrolls if there is not
+enough room.
 
 ## Keys
 
@@ -147,7 +147,7 @@ The plugin has no save file of its own for markers: the game saves them with you
   log says which (see [Troubleshooting](docs/TROUBLESHOOTING.md)).
 - In the marker list the icon is shown in its own colours, with the marker's colours as a bar and
   a line beside it: the game's menus cannot recolour a picture (only the HUD can).
-- The new icons were chosen from the game's files for version 4.1.1.97. If a game update removes
+- The icons were chosen from the game's files for version 4.1.1.97. If a game update removes
   a picture, that icon is no longer offered and a marker using it shows the default pin.
 - Only your personal markers can be styled.
 - A very long marker description may be shortened (from the end) to make room for the tag, because

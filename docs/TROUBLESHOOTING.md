@@ -20,7 +20,7 @@ A healthy start looks like this:
 [ImprovedGPSMarkers] Feature "Coloured, sized personal marker icons (HUD)": ON (3 hooks)
 [ImprovedGPSMarkers] Feature "Marker style picker (GPS screen)": ON (1 hooks)
 [ImprovedGPSMarkers] Style panel added to the GPS marker detail.
-[ImprovedGPSMarkers] Icon picker: 46 icons.
+[ImprovedGPSMarkers] Icon picker: 10 icons.
 [ImprovedGPSMarkers] Tint hook live (first personal marker drawn).
 ```
 

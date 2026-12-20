@@ -3,6 +3,15 @@
 The version number goes up with every change. It is set in `<Version>` in
 `ImprovedGPSMarkers.csproj` and shown by the SE2 Plugin Loader.
 
+## 0.2.1
+
+- **Fewer icons: ten, on one line.** 0.2.0 offered 46, which pushed the marker panel off the
+  screen. The picker now has the game's own five symbols plus a ship (cockpit), a base (colony
+  symbol), an asteroid (rock), a point of interest (star) and a warning triangle. A marker that
+  already uses one of the removed icons keeps it.
+- **The marker panel is back to the game's own width**, and every row fits on one line of it
+  (the colour tiles are a little smaller), so the panel stays inside its part of the window.
+
 ## 0.2.0
 
 - **AUTO size removed.** It did not work well. Markers that used it are now normal size (M).
