@@ -79,6 +79,21 @@ distance all the time, in first and third person. Choose **AIMED AT** to go back
 way. It is off (AIMED AT) until you change it, it applies to all markers, and the map screen is
 not affected.
 
+## Hide your own ship's antenna marker while you fly it
+
+A ship's antenna puts a marker on your HUD so you can find the ship. When you are in its
+cockpit, that marker sits on top of you, and at speed it trails behind and chases you.
+
+To hide it: open the map's GPS tab, select one of your own markers, click the cog (⚙) and under
+**OWN SHIP ANTENNA** choose **HIDE**. The marker then disappears from your HUD only while you
+sit in a cockpit of that ship, and is back the moment you get out. The antenna is not switched
+off: other players still see it, and so do you from outside. Choose **SHOW** to go back to the
+game's way. It is off (SHOW) until you change it, and the map screen is not affected.
+
+Good to know: the game does not tell your PC which ship an antenna marker belongs to, so the
+plugin goes by position. Another ship's antenna within about 15 m of yours (more at speed, up
+to 120 m) is hidden too while you pilot.
+
 ## Where your choices are saved
 
 | What | Where |
@@ -86,7 +101,7 @@ not affected.
 | Text colour | The marker's own colour (a game setting). |
 | Icon | The marker's own icon (a game setting). |
 | Size, icon colour, waypoint | A short tag at the end of the marker's description, e.g. `[igm size=1.4 icon=FF8A1F]` or `[igm size=auto wp=1]`. |
-| AUTO size range, marker names option | `%APPDATA%\SpaceEngineers2\ImprovedGPSMarkers\settings.txt` (three lines, `near=500`, `far=5000` and `names=0`). |
+| AUTO size range, marker names option, own ship antenna option | `%APPDATA%\SpaceEngineers2\ImprovedGPSMarkers\settings.txt` (four lines: `near=500`, `far=5000`, `names=0` and `ownship=0`). |
 | Log | `%APPDATA%\SpaceEngineers2\ImprovedGPSMarkers\ImprovedGPSMarkers_<date>_<time>_<number>.log` (the newest 10 are kept). |
 
 The plugin has no save file of its own for markers: the game saves them with your world.

@@ -6,7 +6,8 @@
 //   selected marker (its name and coordinates). This file adds a "style" section under it:
 //       WAYPOINT     - at the top: ON makes this your one active waypoint (see Game\Waypoint.cs)
 //       ⚙ (cog)      - top right: settings for ALL markers - the AUTO size range, and
-//                      whether marker names always show on the HUD
+//                      whether marker names always show on the HUD, and whether your own
+//                      ship's antenna marker is hidden while you pilot it
 //                      (L closer than the first distance, S further than the second, M between)
 //       TEXT COLOUR  - 12 colours for the marker's name and distance
 //       ICON COLOUR  - "=" (same as the text) or one of the 12 colours, for the icon
@@ -134,6 +135,7 @@ internal static class StylePanel
         private Border _waypointTile = null!;
         private Border _cogTile = null!;
         private Border _namesAimedTile = null!, _namesAlwaysTile = null!;   // MARKER NAMES choice (in the cog's settings)
+        private Border _ownShowTile = null!, _ownHideTile = null!;          // OWN SHIP ANTENNA choice (in the cog's settings)
 
         // ---- What it's currently showing.
         private GPSViewModel? _vm;        // the game's GPS screen data (which marker is selected, etc.)
@@ -158,7 +160,7 @@ internal static class StylePanel
             var top = new DockPanel { LastChildFill = false };
             _cogTile = Tile(new TextBlock { Text = "⚙", FontSize = 16, Foreground = Selected,
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
-                "Settings for all markers (AUTO size range, marker names)", ToggleSettings);
+                "Settings for all markers (AUTO size range, marker names, own ship's antenna)", ToggleSettings);
             DockPanel.SetDock(_cogTile, Dock.Right);
             top.Children.Add(_cogTile);
             var wpLabel = Header("WAYPOINT");
@@ -186,6 +188,18 @@ internal static class StylePanel
             names.Children.Add(_namesAimedTile);
             names.Children.Add(_namesAlwaysTile);
             _settings.Children.Add(names);
+            // ...and whether your own ship's antenna marker is hidden while you pilot that ship.
+            _settings.Children.Add(Header("OWN SHIP ANTENNA · WHILE PILOTING"));
+            var own = new WrapPanel { Orientation = Orientation.Horizontal };
+            _ownShowTile = Tile(TileText("SHOW"), "The game's way: the antenna marker of the ship you are flying stays on your HUD.",
+                () => { Settings.SetHideOwnAntenna(false); ShowNames(); });
+            _ownShowTile.Width = 60;
+            _ownHideTile = Tile(TileText("HIDE"), "Hides the antenna marker of the ship you are flying, only while you sit in its cockpit. The antenna stays on: the marker is back as soon as you get out, and other players still see it.",
+                () => { Settings.SetHideOwnAntenna(true); ShowNames(); });
+            _ownHideTile.Width = 60;
+            own.Children.Add(_ownShowTile);
+            own.Children.Add(_ownHideTile);
+            _settings.Children.Add(own);
             Root.Children.Add(_settings);
 
             Root.Children.Add(Header("TEXT COLOUR"));
@@ -325,12 +339,15 @@ internal static class StylePanel
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
         };
 
-        /// <summary>Outlines whichever MARKER NAMES choice is in use.</summary>
+        /// <summary>Outlines whichever MARKER NAMES and OWN SHIP ANTENNA choices are in use.</summary>
         private void ShowNames()
         {
             bool always = Settings.AlwaysNames;
             Mark(_namesAimedTile, !always);
             Mark(_namesAlwaysTile, always);
+            bool hide = Settings.HideOwnAntenna;
+            Mark(_ownShowTile, !hide);
+            Mark(_ownHideTile, hide);
         }
 
         /// <summary>The cog was clicked: show or hide the settings for all markers.</summary>

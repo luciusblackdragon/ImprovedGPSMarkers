@@ -42,7 +42,7 @@ files.
 | What | Where | Contents |
 |---|---|---|
 | A log file | `%APPDATA%\SpaceEngineers2\ImprovedGPSMarkers\ImprovedGPSMarkers_<date>_<time>_<number>.log` | Start-up messages, which features are ON or OFF, the game version, and any errors. |
-| A settings file | `%APPDATA%\SpaceEngineers2\ImprovedGPSMarkers\settings.txt` | Three lines: the AUTO size range in metres, e.g. `near=500` and `far=5000`, and `names=0` or `names=1` (always show marker names). Nothing else. |
+| A settings file | `%APPDATA%\SpaceEngineers2\ImprovedGPSMarkers\settings.txt` | Four lines: the AUTO size range in metres, e.g. `near=500` and `far=5000`, `names=0` or `names=1` (always show marker names), and `ownship=0` or `ownship=1` (hide your own ship's antenna marker while piloting). Nothing else. |
 | Your marker styles | Inside your markers, in the game's own world save | Colour, icon, and a short `[igm …]` tag such as `[igm size=1.4 icon=FF8A1F]`. |
 
 About the log:

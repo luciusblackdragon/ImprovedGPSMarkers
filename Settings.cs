@@ -3,23 +3,26 @@
 // -------------------------------------------------------------------------------------
 // IN PLAIN ENGLISH
 //   Most choices belong to one marker and are saved in that marker (see MarkerStyle.cs).
-//   Two things are different: they apply to every marker, so they are kept here, set from
+//   Three things are different: they apply to every marker, so they are kept here, set from
 //   the cog (⚙) on the GPS screen:
 //     - the AUTO size range, for every marker set to AUTO;
-//     - whether marker names are always shown on the HUD, or only for the marker you aim at.
+//     - whether marker names are always shown on the HUD, or only for the marker you aim at;
+//     - whether your own ship's antenna marker is hidden while you pilot that ship.
 //
 //   They are saved in one small text file on your PC:
 //       %APPDATA%\SpaceEngineers2\ImprovedGPSMarkers\settings.txt
-//   containing just three lines, for example
+//   containing just four lines, for example
 //       near=500
 //       far=5000
 //       names=0
+//       ownship=0
 //   (near/far in metres: Large icon closer than "near", Small further than "far", Normal
-//   between. names: 1 = always show names, 0 = only when aimed at, as the game does.)
+//   between. names: 1 = always show names, 0 = only when aimed at, as the game does.
+//   ownship: 1 = hide your own ship's antenna marker while you pilot it, 0 = show it.)
 //   Nothing else is ever written to it, and it is never sent anywhere.
 //
 // SAFETY
-//   The file is read with strict rules: only these three names, only whole numbers in the
+//   The file is read with strict rules: only these four names, only whole numbers in the
 //   allowed range, and only a small file. Anything else is ignored and the defaults are used.
 // =====================================================================================
 using System.Globalization;
@@ -38,6 +41,7 @@ internal static class Settings
     private sealed record Range(int Near, int Far);
     private static volatile Range _range = new(MarkerStyle.DefaultNear, MarkerStyle.DefaultFar);
     private static volatile bool _alwaysNames;
+    private static volatile bool _hideOwnAntenna;
     private static volatile bool _loaded;
     private static readonly object Lock = new();
 
@@ -49,6 +53,9 @@ internal static class Settings
 
     /// <summary>Show every marker's name on the HUD all the time (true), or only for the one you aim at (false, the game's way).</summary>
     public static bool AlwaysNames { get { Load(); return _alwaysNames; } }
+
+    /// <summary>Hide your own ship's antenna marker on the HUD while you sit in a cockpit of that ship.</summary>
+    public static bool HideOwnAntenna { get { Load(); return _hideOwnAntenna; } }
 
     /// <summary>Reads the file now (called when the GPS screen opens, so the HUD never has to).</summary>
     public static void Preload() => Load();
@@ -70,10 +77,16 @@ internal static class Settings
                 {
                     var parts = line.Split('=', 2);
                     if (parts.Length != 2) continue;
-                    if (parts[0].Trim() == "names")
+                    // The two on/off choices: exactly "0" or "1", anything else is ignored.
+                    string name = parts[0].Trim();
+                    if (name is "names" or "ownship")
                     {
                         string flag = parts[1].Trim();
-                        if (flag is "0" or "1") _alwaysNames = flag == "1";
+                        if (flag is "0" or "1")
+                        {
+                            if (name == "names") _alwaysNames = flag == "1";
+                            else _hideOwnAntenna = flag == "1";
+                        }
                         continue;
                     }
                     if (!int.TryParse(parts[1].Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int v) ||
@@ -117,7 +130,15 @@ internal static class Settings
         Save();
     }
 
-    /// <summary>Writes the three lines to the settings file (this plugin's own file, nothing else).</summary>
+    /// <summary>Sets and saves whether your own ship's antenna marker is hidden while you pilot it.</summary>
+    public static void SetHideOwnAntenna(bool hide)
+    {
+        Load();
+        _hideOwnAntenna = hide;
+        Save();
+    }
+
+    /// <summary>Writes the four lines to the settings file (this plugin's own file, nothing else).</summary>
     private static void Save()
     {
         lock (Lock)
@@ -127,7 +148,7 @@ internal static class Settings
                 var range = _range;
                 System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(FilePath)!);
                 System.IO.File.WriteAllText(FilePath,
-                    $"near={range.Near.ToString(CultureInfo.InvariantCulture)}\nfar={range.Far.ToString(CultureInfo.InvariantCulture)}\nnames={(_alwaysNames ? "1" : "0")}\n");
+                    $"near={range.Near.ToString(CultureInfo.InvariantCulture)}\nfar={range.Far.ToString(CultureInfo.InvariantCulture)}\nnames={(_alwaysNames ? "1" : "0")}\nownship={(_hideOwnAntenna ? "1" : "0")}\n");
             }
             catch (Exception ex)
             {

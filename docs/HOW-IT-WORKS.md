@@ -51,6 +51,26 @@ style on the HUD.
 - **Always show marker names** is also one setting for every marker (the same cog), saved in
   the same file as a third line, `names=1` (always) or `names=0` (only when aimed at).
 
+### Hide your own ship's antenna marker
+
+*File: `Game/OwnShip.cs`. Hooks: `CockpitInputHandlerComponent.UpdateRotationData` and `ComputeReticlePositioning` (after),
+`GPSMarkerHelpers.DisplayMarker` (before).*
+
+Saved in the same file as a fourth line, `ownship=1` (hide) or `ownship=0` (show).
+
+On your PC an antenna marker only carries a name, a position and a range, not which ship it
+belongs to. So while you pilot (the cockpit's steering hook runs every tick), the plugin notes
+where the antennas of the ship you fly are: every 2 seconds it re-reads which antenna blocks
+the ship has, and every tick where they are now. Just before the game displays a marker or a
+group of overlapping markers on the HUD, any antenna marker within reach of one of those spots
+is taken out of the group for that one drawing. If the group is then empty, the game's
+drawing of it is skipped; this is the only place the plugin ever skips game code.
+
+"Within reach" is 15 m standing still. The marker's position reaches your PC a moment late,
+so it trails behind a fast ship; the reach therefore grows by half a metre for every m/s of
+speed, up to 120 m. The antenna, its broadcast and the map screen are never touched, and half
+a second after you leave the seat the marker is drawn again.
+
 ### Always show marker names
 
 The game draws HUD markers in one of three ways (its `LevelsOfDetail`): *dynamic* (the name
@@ -105,7 +125,7 @@ What each part reads and writes:
 - **Style picker clicks** are handed to the game's main thread (the game's `UpdateQueue`), which
   changes the marker's colour, icon or description. This is checked again just before the change.
 - **Settings** are read from `settings.txt` once (when the GPS screen first opens or the HUD first
-  needs them) and written when you change the range or the marker names option.
+  needs them) and written when you change the range, the marker names option or the own ship antenna option.
 - **Icon repair:** when you select one of your markers whose icon the game cannot draw, the icon
   is reset to the default personal-marker icon, on the main game thread.
 - **The log** is written once a second by a background timer.
@@ -129,8 +149,9 @@ Every file starts with an **IN PLAIN ENGLISH** section explaining what it does.
 |---|---|
 | `ImprovedGPSMarkersPlugin.cs` | The front door: waits for the game, opens the log, switches the features on. |
 | `MarkerStyle.cs` | The rules: the 12 colours, the sizes, the distance formula, and reading and writing the `[igm …]` tag. |
-| `Settings.cs` | The AUTO size range and the marker names option for all markers, read from and saved to `settings.txt`. |
-| `Game/Hooks.cs` | The list of the four features. |
+| `Settings.cs` | The AUTO size range, the marker names option and the own ship antenna option, read from and saved to `settings.txt`. |
+| `Game/Hooks.cs` | The list of the five features. |
+| `Game/OwnShip.cs` | Works out which antenna marker is the ship you are flying, and hides it if you chose that. |
 | `Game/MarkerRender.cs` | Drawing your markers on the HUD in colour and at the right size. |
 | `Game/StylePanel.cs` | The style picker on the GPS screen. |
 | `Game/Waypoint.cs` | Which marker is the one active waypoint, and the gentle pulse. |

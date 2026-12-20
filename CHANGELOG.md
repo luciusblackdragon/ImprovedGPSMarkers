@@ -3,6 +3,13 @@
 The version number goes up with every change. It is set in `<Version>` in
 `ImprovedGPSMarkers.csproj` and shown by the SE2 Plugin Loader.
 
+## 0.1.6
+
+- **New option: hide your own ship's antenna marker while you fly it.** Click the cog on the
+  GPS screen and choose **HIDE** under OWN SHIP ANTENNA. The marker disappears from your HUD
+  only while you sit in that ship's cockpit; the antenna stays on, so you can still find the
+  ship from outside and other players still see it. Off until you switch it on.
+
 ## 0.1.5
 
 - **New option: always show marker names.** The game shows a marker's name and distance only
