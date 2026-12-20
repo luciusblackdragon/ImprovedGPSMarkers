@@ -13,6 +13,15 @@ data.
   when you click in the style picker.
 - **No keys or input capture:** it doesn't listen to the keyboard or mouse outside its own panel.
 
+## What the audit checked
+
+The whole source (every `.cs` file, including the shared `SE2Core` folder) was searched for
+network code (`HttpClient`, `WebRequest`, sockets, `HttpListener`), starting other programs
+(`Process`), the clipboard, user or machine names, Steam IDs, loading other code (`Assembly.Load`,
+`Activator`, native `DllImport`) and reading chat or player names. None of it is used. The only
+file access is the log, the settings file, and a start-up read of the plugin's own `.dll` (to check
+what it was built against). The only deletion is old log files, as described below.
+
 ## What the plugin reads
 
 | What | Why |
@@ -20,6 +29,9 @@ data.
 | Your personal GPS markers (name, colour, icon, description), from the game's memory | To draw them in their chosen style and show the picker. |
 | The game's own GPS settings and icon list | To offer only icons the game really has. |
 | Its own program file (`ImprovedGPSMarkers.dll`) | A start-up check that every part of the game it uses still exists. |
+
+The settings file is also written when you change the AUTO size range. It is a tiny two-line file
+that is rewritten in one go; if it is ever damaged, it is ignored and the defaults are used.
 
 Besides its own settings file (read strictly: only `near` and `far`, only whole numbers in range,
 only a small file), it doesn't read your saves, documents, browser, other programs, or any other
@@ -46,7 +58,8 @@ About the log:
 
 ## Multiplayer
 
-The plugin doesn't add any network traffic of its own. Styles reach the server the same way any
+The plugin sends nothing to the server beyond what the game's own GPS screen would send when you
+change a marker's colour, icon or description. It doesn't add any network traffic of its own. Styles reach the server the same way any
 change to a marker does: through the game's own saving and syncing of marker colour, icon and
 description.
 
@@ -63,6 +76,8 @@ Marker data from a server or from other players is treated as untrusted:
 
 - Every hook is checked before it's switched on, and errors in the plugin's own code are caught,
   so a problem turns that feature off instead of crashing the game.
+- A bad value never reaches the game: sizes are kept between 0.5x and 2.5x (the HUD draws a
+  non-finite or zero size as normal), and distances you type must be 10 m to 10,000 km.
 - Changes to markers are only made on the game's main thread, and only for markers that are
   still personal and editable at that moment.
 - The release build contains no paths from the developer's PC: the build replaces them with
@@ -70,8 +85,9 @@ Marker data from a server or from other players is treated as untrusted:
 
 ## Building from source
 
-Building is only for developers; players don't need to do it. When you build, the helper
-`tools/find-game.ps1`:
+Building is only for developers; players don't need to do it. The build runs one PowerShell
+helper from the project, `tools/find-game.ps1` (this is the only program the project starts, and
+only while building, never while the game runs). It:
 
 - reads Steam's location from the Windows registry and Steam's own library list, only to find
   where Space Engineers 2 is installed;

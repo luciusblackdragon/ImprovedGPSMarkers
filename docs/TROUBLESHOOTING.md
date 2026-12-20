@@ -14,7 +14,7 @@ To open a folder, paste its path into the address bar of File Explorer.
 A healthy start looks like this:
 
 ```
-[ImprovedGPSMarkers] Plugin loaded (v0.1.2.0).
+[ImprovedGPSMarkers] Plugin loaded (v0.1.4.0).
 [ImprovedGPSMarkers] Reference check: checked 38 game types and 52 game members, 0 changed
 [ImprovedGPSMarkers] game 4.1.1.97
 [ImprovedGPSMarkers] Feature "Coloured, sized personal marker icons (HUD)": ON (3 hooks)
@@ -36,6 +36,18 @@ A healthy start looks like this:
 | `Icon … is not a registered texture … not offered` | The game lists an image it doesn't actually have, so it's skipped. This is harmless. |
 | `A personal marker had icon …, reset to the default personal icon` | A marker had an icon the game can't draw, so it was fixed automatically. |
 | `Tint hook live` / `Size hook live` / `Distance size live` / `Waypoint highlight live` | Confirms the HUD drawing works (each is shown once). |
+
+## Symptoms and what to check
+
+| Symptom | What to check |
+|---|---|
+| No plugin log file at all | The plugin did not load. Check it is enabled in the SE2 Plugin Loader and the folder contains `ImprovedGPSMarkers.dll`. Look in the game log for "Plugin NOT loaded". |
+| No style picker on the GPS screen | Select one of your own markers. Then look for `Feature "Marker style picker (GPS screen)"` in the plugin log: `OFF` means a game update changed something. |
+| Markers are still white or the same size | Look for `Feature "Coloured, sized personal marker icons (HUD)"`: it should say `ON`. Only your personal markers are changed. |
+| The waypoint does not pulse | Look for `Feature "Active waypoint highlight (HUD)"`. It is off if the Render feature is off. |
+| AUTO size does not change | Check the cog settings: "S beyond" must be bigger than "L within". If you typed something odd, the old values come back. |
+| AUTO range resets to 500 m and 5 km | `settings.txt` was missing or unreadable. The log says `Settings file not readable` or `not saved`. |
+| Game crashed | Send the newest plugin log and the game log. Look for `Feature ... error` lines just before it. |
 
 ## Common questions
 

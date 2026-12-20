@@ -17,13 +17,15 @@ style on the HUD.
 2. The plugin waits until the game engine is fully running. The game actually starts twice, and
    the first start is a short launcher, so the plugin ignores that one.
 3. It opens its log file (see [Troubleshooting](TROUBLESHOOTING.md)).
-4. It switches on its two **features**, but only after checking that every part of the game each
+4. It switches on its three **features**, but only after checking that every part of the game each
    one relies on still exists:
-   - **Render:** draws your markers in their chosen style on the HUD.
+   - **Render:** draws your markers in their chosen colour and size on the HUD.
+   - **Waypoint highlight:** makes your active waypoint stand out. It needs Render, so it is off
+     if Render is off.
    - **Editor:** adds the style picker to the GPS screen.
 
    If a game update has changed something a feature needs, that feature stays **off**, and the
-   log says exactly what's missing. The game and the other feature carry on as normal, so the
+   log says exactly what's missing. The game and the other features carry on as normal, so the
    plugin can't crash the game because of an update.
 
 ## What happens when you pick a style
@@ -49,7 +51,8 @@ style on the HUD.
 
 Because everything is stored inside the marker, the game saves your styles with the world, and
 in multiplayer it sends them to the server exactly as it does when you rename a marker. The
-plugin has **no save file of its own**, and it never sends anything anywhere itself.
+plugin has **no marker save file of its own** (only the small settings file above), and it never
+sends anything anywhere itself.
 
 Players who don't have the plugin see your markers with the chosen icon and text colour. The
 icon itself is plain white at normal size for them, as in the normal game.
@@ -71,13 +74,37 @@ distance next to it. For each of **your personal** markers, the plugin steps in:
 Mission markers, system markers, groups of overlapping markers, and anything other plugins
 draw are left completely alone.
 
+## What the plugin hooks, and on which thread
+
+A *hook* is a place where the plugin asks the game to also run some of the plugin's code.
+
+| Feature | Game function hooked | When it runs | Thread |
+|---|---|---|---|
+| Render | `GPSMarkerHelpers.DrawSingleMarker` (before and after) | Just before and after the game draws one marker. | HUD drawing thread |
+| Render | `GPSMarkerHelpers.DrawIcon` (before) | Just before the game draws a marker's icon. The only hook that can replace game drawing: it returns false to skip the game's white icon, but only for one of your personal markers that is on screen. | HUD drawing thread |
+| Waypoint highlight | `GPSMarkerHelpers.DisplayMarker` (before and after) | Just before and after the game shows one marker or group. Notes whether the waypoint is in it. | HUD drawing thread |
+| Editor | `GPSMarkerDetail` panel build (after) | When the game finishes building the GPS detail panel. Adds the style section. | Screen (UI) thread |
+
+What each part reads and writes:
+
+- **Drawing hooks** read a marker's colour, icon and description (from the game's memory) and
+  change only the drawing settings for that one icon. They write nothing to disk. The only thing
+  they write to the log is a one-time "live" line each.
+- **Style picker clicks** are handed to the game's main thread (the game's `UpdateQueue`), which
+  changes the marker's colour, icon or description. This is checked again just before the change.
+- **Settings** are read from `settings.txt` once (when the GPS screen first opens or the HUD first
+  needs them) and written when you change the range.
+- **Icon repair:** when you select one of your markers whose icon the game cannot draw, the icon
+  is reset to the default personal-marker icon, on the main game thread.
+- **The log** is written once a second by a background timer.
+
 ## Safety nets built in
 
 | Risk | What the plugin does |
 |---|---|
 | A game update changes something the plugin uses | The affected feature switches off and the log explains why; nothing crashes. |
 | An error in the plugin's own code | It's caught; that feature switches off; the game keeps running. |
-| A marker has an icon the game doesn't actually have, which would crash the game when drawn | The default icon is drawn instead, and the marker is quietly fixed. |
+| A marker has an icon the game doesn't actually have, which would crash the game when drawn | The default icon is drawn instead on your screen. The marker itself is fixed when you select it on the GPS screen. |
 | A marker description crafted to slow the plugin down | Reading the tag is given 50 milliseconds at most, after which the marker uses normal settings. |
 | Changing markers that aren't yours | Only personal, editable markers can be changed, and this is checked again just before each change. |
 | Clashing with other plugins | No keyboard keys are used; it has its own Harmony name and uses the same Harmony version as other loader plugins. |
@@ -90,7 +117,8 @@ Every file starts with an **IN PLAIN ENGLISH** section explaining what it does.
 |---|---|
 | `ImprovedGPSMarkersPlugin.cs` | The front door: waits for the game, opens the log, switches the features on. |
 | `MarkerStyle.cs` | The rules: the 12 colours, the sizes, the distance formula, and reading and writing the `[igm …]` tag. |
-| `Game/Hooks.cs` | The list of the two features. |
+| `Settings.cs` | The AUTO size range for all markers, read from and saved to `settings.txt`. |
+| `Game/Hooks.cs` | The list of the three features. |
 | `Game/MarkerRender.cs` | Drawing your markers on the HUD in colour and at the right size. |
 | `Game/StylePanel.cs` | The style picker on the GPS screen. |
 | `Game/Waypoint.cs` | Which marker is the one active waypoint, and the gentle pulse. |

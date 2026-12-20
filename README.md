@@ -4,70 +4,98 @@ A Space Engineers 2 client plugin for the SE2 Plugin Loader. Give your personal 
 their own **colour**, **icon** and **size**, so a base, an ore field and a danger zone don't
 all look like the same white dot.
 
+Author: Lucius Blackdragon. Current version: 0.1.4.
+
 ## Before you run it
 
 This is a community plugin, not part of the game. A plugin is code that runs inside Space
 Engineers 2 with the same access to your PC as any program you start. Only run it if you trust
-where you got it, and back up any save you care about first.
+where you got it, and back up any save you care about first. The full source is in this
+repository, so you can read exactly what it does.
 
 ## Privacy in one line
 
 No internet access and no personal data collected. The only files it writes are its own local
 log (no marker names, Windows user name removed) and a two-line settings file for the AUTO size
-range. See
-[Privacy and security](docs/PRIVACY-AND-SECURITY.md).
+range. See [Privacy and security](docs/PRIVACY-AND-SECURITY.md).
 
-## Install (SE2 Plugin Loader)
+## Requirements
 
-Use the folder `ImprovedGPSMarkers` (it contains `plugin.json`, `ImprovedGPSMarkers.dll` and
-`0Harmony.dll`). Add it to the loader as a local plugin, or copy the folder into
-`%APPDATA%\SpaceEngineers2\PluginLoader\Plugins\`, enable it, and start the game.
+- Space Engineers 2 (Steam), on Windows.
+- The SE2 Plugin Loader.
+- Built against game version 4.1.1.97. A newer game usually works, but an update can switch part
+  of the plugin off (see Known limits).
 
-It runs alongside other loader plugins: it binds no keys, uses its own Harmony id and the same
-Harmony version (2.4.2) as the other loader plugins.
+## Install
+
+1. Get the folder `ImprovedGPSMarkers`. It contains `plugin.json`, `ImprovedGPSMarkers.dll`,
+   `ImprovedGPSMarkers.deps.json` and `0Harmony.dll`.
+2. Add it to the SE2 Plugin Loader as a local plugin. Or copy the folder into
+   `%APPDATA%\SpaceEngineers2\PluginLoader\Plugins\`.
+3. Enable the plugin in the loader.
+4. Start the game.
+
+It runs alongside other loader plugins: it uses no keyboard keys, has its own Harmony id and
+uses the same Harmony version (2.4.2) as the other loader plugins.
 
 ## Use it
 
 1. Open the map screen and go to the **GPS** tab.
 2. Select one of your personal markers (create one with "Add from current position").
-3. Under the name and coordinates there is a **Text colour**, **Icon colour**, **Icon**, **Size**
-   and **Waypoint** picker. Click to
-   apply - the HUD marker changes straight away.
+3. Under the name and coordinates there is a style section. Click a tile to apply it. The HUD
+   marker changes straight away. The tile that matches the marker's current style has a white
+   outline.
 
-Mission, contract and other system markers are read-only and are not changed.
+Mission, contract and other system markers are read-only and are not changed. The style section
+stays hidden for them.
 
 ## What it does
 
-- **Text colour**: 12 HUD colours for the name and distance.
-- **Icon colour**: `=` (same as the text, the default) or any of the 12 colours, for the icon and
-  its off-screen arrow.
-- **Icon**: choose from the game's own GPS and station icons.
-- **Size**: Small, Normal, Large or Huge icon on the HUD, or **AUTO**: Large when close, Normal in
-  between, Small far away.
-- **⚙ Settings** (the cog at the top right of the style section): the **AUTO size range** for all
-  markers at once - "L within" and "S beyond" (defaults 500 m and 5 km; type e.g. `800m` or
-  `1.5km` and press Enter).
-- **Waypoint** (at the top of the style section): switch it **ON** to make the marker your active waypoint. On the HUD it's drawn
-  slightly larger with a slow, gentle pulse, so you can pick it out among your other markers,
-  including its arrow at the screen edge when it's out of view. Only one marker can be the waypoint;
-  turning it on for another switches the old one off.
-- Colour and icon are stored in the marker itself, so they are saved with the world and kept
-  in multiplayer. Players without the plugin see your chosen icon and coloured text, but a
-  plain white icon at normal size.
-- Size, icon colour and the waypoint switch are stored as a short `[igm …]` tag at the end of
-  the marker's description. The AUTO size range is one setting for all markers, saved on your PC.
-- The style section fits any screen size: rows wrap on a narrow panel, and it scrolls if there
-  isn't room for all of it.
+| Part of the style section | What it does |
+|---|---|
+| **Text colour** | 12 HUD colours for the marker's name and distance. |
+| **Icon colour** | `=` (same as the text colour, the default) or any of the 12 colours, for the icon and its off-screen arrow. |
+| **Icon** | Choose from the game's own GPS icons and station icons. Only images the game really has are offered. |
+| **Size** | **S** (small), **M** (normal), **L** (large), **XL** (huge), or **AUTO**: Large when close, Normal in between, Small far away. |
+| **Waypoint** (top left) | **ON** makes this marker your active waypoint. It is drawn 30% larger with a slow, gentle pulse, including its arrow at the screen edge and its group icon. Only one marker can be the waypoint: turning it on for another one switches the old one off. |
+| **Cog** (top right) | Settings for all markers: the **AUTO size range**, "L within" and "S beyond" (defaults 500 m and 5 km). Type e.g. `800m` or `1.5km` and press Enter. "S beyond" must be bigger than "L within". Allowed: 10 m to 10,000 km. |
+
+The style section fits any screen size: rows wrap on a narrow panel, and it scrolls if there is
+not enough room.
 
 ## Keys
 
-None.
+None. The plugin binds no keys.
+
+## Where your choices are saved
+
+| What | Where |
+|---|---|
+| Text colour | The marker's own colour (a game setting). |
+| Icon | The marker's own icon (a game setting). |
+| Size, icon colour, waypoint | A short tag at the end of the marker's description, e.g. `[igm size=1.4 icon=FF8A1F]` or `[igm size=auto wp=1]`. |
+| AUTO size range | `%APPDATA%\SpaceEngineers2\ImprovedGPSMarkers\settings.txt` (two lines, `near=500` and `far=5000`). |
+| Log | `%APPDATA%\SpaceEngineers2\ImprovedGPSMarkers\ImprovedGPSMarkers_<date>_<time>_<number>.log` (the newest 10 are kept). |
+
+The plugin has no save file of its own for markers: the game saves them with your world.
+
+## Single player and multiplayer
+
+- **Single player:** everything is saved with the world.
+- **Multiplayer:** a style is a normal change to a marker, so the game syncs it exactly as it
+  does when you rename a marker. The plugin sends nothing itself. Other players who do not have
+  the plugin see your chosen icon and text colour, but a plain white icon at normal size. Players
+  who do have the plugin see your full style. The AUTO size range is a setting on your own PC and
+  is not shared.
 
 ## Known limits
 
 - Built against Space Engineers 2 4.1.1.97 (Steam). A game update can switch a part off; the
-  log says which.
+  log says which (see [Troubleshooting](docs/TROUBLESHOOTING.md)).
 - The marker list on the left of the GPS screen may show the old icon until it refreshes.
+- Only your personal markers can be styled.
+- A very long marker description may be shortened (from the end) to make room for the tag, because
+  the game allows 250 characters.
 
 ## Logs
 
@@ -92,14 +120,20 @@ Uses [Harmony](https://github.com/pardeike/Harmony) (`0Harmony.dll`), MIT licenc
 
 ## Build from source
 
-Building runs one local helper script, `tools\find-game.ps1`, to find the game through Steam
-(see [Privacy and security](docs/PRIVACY-AND-SECURITY.md#building-from-source)).
+You need the .NET 9 SDK and Space Engineers 2 installed through Steam.
 
-`dotnet build` finds Space Engineers 2 through Steam, builds, and lays out the ready-to-import
-loader folder at `dist\loader\ImprovedGPSMarkers\`. Bump `<Version>` in the `.csproj` for each
-release (it is written into `plugin.json`).
+1. Open a terminal in the project folder.
+2. Run `dotnet build -c Release`.
+
+The build runs one local helper script, `tools\find-game.ps1`, to find the game through Steam
+(see [Privacy and security](docs/PRIVACY-AND-SECURITY.md#building-from-source)). It then builds
+and lays out the ready-to-import loader folder at `dist\loader\ImprovedGPSMarkers\`. Bump
+`<Version>` in the `.csproj` for each release (it is written into `plugin.json`).
+
 To test a build, copy that folder over the plugin's folder in
 `%APPDATA%\SpaceEngineers2\PluginLoader\Plugins\` (with the game closed).
+
+Source: https://github.com/luciusblackdragon/ImprovedGPSMarkers
 
 ## Licence
 

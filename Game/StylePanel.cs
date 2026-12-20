@@ -297,6 +297,7 @@ internal static class StylePanel
                 ShowRange();
         }
 
+        /// <summary>Shows the current AUTO range in the two boxes (a box you are typing in is left alone).</summary>
         private void ShowRange()
         {
             if (!_nearBox.IsFocused) _nearBox.Text = MarkerStyle.FormatDistance(Settings.Near);
