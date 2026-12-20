@@ -7,9 +7,8 @@ where each part lives in the code. You don't need to know how to program to foll
 
 Space Engineers 2 draws every GPS marker on your HUD as the same white icon at the same size.
 Improved GPS Markers lets you give each of **your own** markers a text colour, an icon colour,
-an icon and a size, either fixed or changing with distance, and lets you make one marker your
-**active waypoint**. You choose these on the GPS screen, and the plugin draws your markers in that
-style on the HUD.
+an icon and a size. You choose these on the GPS screen, and the plugin draws your markers in
+that style on the HUD. It also shows each marker's icon and colours in the GPS screen's list.
 
 ## What happens when the game starts
 
@@ -17,12 +16,13 @@ style on the HUD.
 2. The plugin waits until the game engine is fully running. The game actually starts twice, and
    the first start is a short launcher, so the plugin ignores that one.
 3. It opens its log file (see [Troubleshooting](TROUBLESHOOTING.md)).
-4. It switches on its three **features**, but only after checking that every part of the game each
+4. It switches on its five **features**, but only after checking that every part of the game each
    one relies on still exists:
    - **Render:** draws your markers in their chosen colour and size on the HUD.
-   - **Waypoint highlight:** makes your active waypoint stand out. It needs Render, so it is off
-     if Render is off.
-   - **Editor:** adds the style picker to the GPS screen.
+   - **Names:** the option to always show marker names on the HUD.
+   - **OwnAntenna:** the option to hide your own ship's antenna marker while you pilot it.
+   - **Editor:** adds the style picker and the cog button to the GPS screen.
+   - **List:** shows each marker's icon and colours in the GPS screen's list.
 
    If a game update has changed something a feature needs, that feature stays **off**, and the
    log says exactly what's missing. The game and the other features carry on as normal, so the
@@ -36,27 +36,25 @@ style on the HUD.
  │ TEXT COLOUR  ■■■■... │ ───────►  │ Colour   (game's)    │  frame   │   ◆  Base    │
  │ ICON COLOUR  =●●●... │           │ Icon     (game's)    │ ───────► │   1.2 km     │
  │ ICON         ◆▲●...  │           │ Description + tag    │          └──────────────┘
- │ SIZE    S M L XL AUTO│           │   [igm size=auto ...]│
+ │ SIZE    S M L XL     │           │   [igm size=l ...]   │
  └──────────────────────┘           └──────────────────────┘
 ```
 
 - **Text colour** is stored in the marker's own **colour**, a setting the game already has.
 - **Icon** is stored in the marker's own **icon** setting.
-- **Size**, **icon colour** and the **waypoint** switch have no place in the game's marker, so
-  they're stored as a short tag at the end of the marker's **description**, for example
-  `[igm size=1.4 icon=FF8A1F]` or `[igm size=auto wp=1]`.
-- The **AUTO size range** applies to every marker, so it's one setting (the ⚙ cog), saved in
-  `%APPDATA%\SpaceEngineers2\ImprovedGPSMarkers\settings.txt` as two lines such as `near=500`
-  and `far=5000` (see `Settings.cs`).
-- **Always show marker names** is also one setting for every marker (the same cog), saved in
-  the same file as a third line, `names=1` (always) or `names=0` (only when aimed at).
+- **Size** and **icon colour** have no place in the game's marker, so they're stored as a short
+  tag at the end of the marker's **description**, for example `[igm size=l icon=FF8A1F]`. The
+  size is stored by name (`s`, `l` or `xl`; normal size needs no entry).
+- **Always show marker names** is one setting for every marker (the cog at the top right of
+  the marker panel), saved in `%APPDATA%\SpaceEngineers2\ImprovedGPSMarkers\settings.txt`
+  as the line `names=1` (always) or `names=0` (only when aimed at). See `Settings.cs`.
 
 ### Hide your own ship's antenna marker
 
 *File: `Game/OwnShip.cs`. Hooks: `CockpitInputHandlerComponent.UpdateRotationData` and `ComputeReticlePositioning` (after),
 `GPSMarkerHelpers.DisplayMarker` (before).*
 
-Saved in the same file as a fourth line, `ownship=1` (hide) or `ownship=0` (show).
+Saved in the same file as a second line, `ownship=1` (hide) or `ownship=0` (show).
 
 On your PC an antenna marker only carries a name, a position and a range, not which ship it
 belongs to. So while you pilot (the cockpit's steering hook runs every tick), the plugin notes
@@ -89,19 +87,27 @@ sends anything anywhere itself.
 Players who don't have the plugin see your markers with the chosen icon and text colour. The
 icon itself is plain white at normal size for them, as in the normal game.
 
+## The marker list
+
+*File: `Game/ListIcons.cs`. Hook: the `GPSView` screen build (after).*
+
+The game tells its list how to build the line for a marker through a "template". The plugin
+puts its own template in front of the game's. Ours asks the game's template to build the line
+as usual, and then adds a small mark at the left: an upright bar in the marker's text colour,
+the marker's icon, and a line under the icon in its icon colour. The icon is shown in its own
+colours, because the game's menus have no way to recolour a picture. If a game update changes
+the list, the plugin finds nothing to add to and the list looks as it always did.
+
 ## How the HUD drawing works
 
 Each frame, the game draws every marker in two steps: first the icon, then the name and
 distance next to it. For each of **your personal** markers, the plugin steps in:
 
 1. **Before the marker is drawn,** it reads the marker's tag and adjusts the icon size for that
-   one marker. With **AUTO**, the size depends on how far away the marker is: Large when closer
-   than the "near" distance, Small beyond the "far" distance, Normal in between.
+   one marker: S is 0.8 times the game's size, M is the game's size, L is 1.2 times and XL is
+   1.45 times.
 2. **When the icon is drawn,** it draws it in the chosen colour instead of white.
 3. **The name and distance** are then drawn by the game as usual, in the text colour.
-4. **The active waypoint** gets its icon drawn 30% larger with a slow, gentle pulse. When it's out
-   of view, the game's own arrow at the screen edge gets the same treatment, and so does the group
-   icon if it's grouped with nearby markers. Nothing else is added to the HUD.
 
 Mission markers, system markers, groups of overlapping markers, and anything other plugins
 draw are left completely alone.
@@ -114,8 +120,10 @@ A *hook* is a place where the plugin asks the game to also run some of the plugi
 |---|---|---|---|
 | Render | `GPSMarkerHelpers.DrawSingleMarker` (before and after) | Just before and after the game draws one marker. | HUD drawing thread |
 | Render | `GPSMarkerHelpers.DrawIcon` (before) | Just before the game draws a marker's icon. The only hook that can replace game drawing: it returns false to skip the game's white icon, but only for one of your personal markers that is on screen. | HUD drawing thread |
-| Waypoint highlight | `GPSMarkerHelpers.DisplayMarker` (before and after) | Just before and after the game shows one marker or group. Notes whether the waypoint is in it. | HUD drawing thread |
-| Editor | `GPSMarkerDetail` panel build (after) | When the game finishes building the GPS detail panel. Adds the style section. | Screen (UI) thread |
+| Names | `GPSMarkerHelpers.DisplayMarker` (before) | Just before the game shows one marker or group. Swaps the game's "name only when aimed at" mode for its "always" mode, if you chose that. | HUD drawing thread |
+| OwnAntenna | Two cockpit steering functions (after), `GPSMarkerHelpers.DisplayMarker` (before) | While you pilot, and just before the game shows one marker or group. | Game thread, HUD drawing thread |
+| Editor | `GPSMarkerDetail` panel build (after) | When the game finishes building the GPS detail panel. Adds the cog and the style section, and makes the panel wider and taller. | Screen (UI) thread |
+| List | `GPSView` screen build (after) | When the game finishes building the GPS screen. Adds the icon and colour mark to each marker's line in the list. | Screen (UI) thread |
 
 What each part reads and writes:
 
@@ -125,9 +133,13 @@ What each part reads and writes:
 - **Style picker clicks** are handed to the game's main thread (the game's `UpdateQueue`), which
   changes the marker's colour, icon or description. This is checked again just before the change.
 - **Settings** are read from `settings.txt` once (when the GPS screen first opens or the HUD first
-  needs them) and written when you change the range, the marker names option or the own ship antenna option.
+  needs them) and written when you change the marker names option or the own ship antenna option.
 - **Icon repair:** when you select one of your markers whose icon the game cannot draw, the icon
   is reset to the default personal-marker icon, on the main game thread.
+- **Tidying old markers:** a marker whose tag was written by an older version (an AUTO size, a
+  waypoint switch, a size written as a number) has just that tag rewritten in today's form, once,
+  on the main game thread. Your own description text is kept.
+- **The list marks** only read each marker's colour, icon and tag. They change nothing.
 - **The log** is written once a second by a background timer.
 
 ## Safety nets built in
@@ -148,14 +160,14 @@ Every file starts with an **IN PLAIN ENGLISH** section explaining what it does.
 | File | What it's for |
 |---|---|
 | `ImprovedGPSMarkersPlugin.cs` | The front door: waits for the game, opens the log, switches the features on. |
-| `MarkerStyle.cs` | The rules: the 12 colours, the sizes, the distance formula, and reading and writing the `[igm …]` tag. |
-| `Settings.cs` | The AUTO size range, the marker names option and the own ship antenna option, read from and saved to `settings.txt`. |
+| `MarkerStyle.cs` | The rules: the 12 colours, the sizes, and reading and writing the `[igm …]` tag (including tags from older versions). |
+| `Settings.cs` | The marker names option and the own ship antenna option, read from and saved to `settings.txt`. |
 | `Game/Hooks.cs` | The list of the five features. |
 | `Game/OwnShip.cs` | Works out which antenna marker is the ship you are flying, and hides it if you chose that. |
 | `Game/MarkerRender.cs` | Drawing your markers on the HUD in colour and at the right size. |
-| `Game/StylePanel.cs` | The style picker on the GPS screen. |
-| `Game/Waypoint.cs` | Which marker is the one active waypoint, and the gentle pulse. |
-| `Game/IconCatalog.cs` | Which icons are offered (only images the game really has). |
+| `Game/StylePanel.cs` | The style picker and the cog button on the GPS screen. |
+| `Game/ListIcons.cs` | The icon and colour mark on each line of the GPS screen's marker list. |
+| `Game/IconCatalog.cs` | Which icons are offered, in their five groups (only pictures the game really has). |
 | `SE2Core/` | A small shared safety library: the log, and switching features on only when safe. |
 | `tools/find-game.ps1` | Used only when **building**: finds where Steam installed the game. |
 | `ImprovedGPSMarkers.csproj` | The build recipe: what to compile and how to lay out the loader folder. |

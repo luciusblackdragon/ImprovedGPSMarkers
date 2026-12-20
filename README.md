@@ -2,9 +2,9 @@
 
 A Space Engineers 2 client plugin for the SE2 Plugin Loader. Give your personal GPS markers
 their own **colour**, **icon** and **size**, so a base, an ore field and a danger zone don't
-all look like the same white dot.
+all look like the same marker. The GPS list shows each marker's icon and colours too.
 
-Author: Lucius Blackdragon. Current version: 0.1.4.
+Author: Lucius Blackdragon. Current version: 0.2.0.
 
 ## Before you run it
 
@@ -16,8 +16,8 @@ repository, so you can read exactly what it does.
 ## Privacy in one line
 
 No internet access and no personal data collected. The only files it writes are its own local
-log (no marker names, Windows user name removed) and a two-line settings file for the AUTO size
-range. See [Privacy and security](docs/PRIVACY-AND-SECURITY.md).
+log (no marker names, Windows user name removed) and a two-line settings file for its two
+on/off options. See [Privacy and security](docs/PRIVACY-AND-SECURITY.md).
 
 ## Requirements
 
@@ -45,9 +45,14 @@ uses the same Harmony version (2.4.2) as the other loader plugins.
 3. Under the name and coordinates there is a style section. Click a tile to apply it. The HUD
    marker changes straight away. The tile that matches the marker's current style has a white
    outline.
+4. The **cog** button at the top right of the marker panel opens two settings that apply to all
+   markers (see below).
 
-Mission, contract and other system markers are read-only and are not changed. The style section
-stays hidden for them.
+Mission, contract and other system markers are read-only and are not changed. The game does not
+show the marker panel for them.
+
+In the list of markers on the left, every marker now has a small mark in front of its name: an
+upright bar in its text colour, its icon, and a line under the icon in its icon colour.
 
 ## What it does
 
@@ -55,13 +60,19 @@ stays hidden for them.
 |---|---|
 | **Text colour** | 12 HUD colours for the marker's name and distance. |
 | **Icon colour** | `=` (same as the text colour, the default) or any of the 12 colours, for the icon and its off-screen arrow. |
-| **Icon** | Choose from the game's own GPS icons and station icons. Only images the game really has are offered. |
-| **Size** | **S** (small), **M** (normal), **L** (large), **XL** (huge), or **AUTO**: Large when close, Normal in between, Small far away. |
-| **Waypoint** (top left) | **ON** makes this marker your active waypoint. It is drawn 30% larger with a slow, gentle pulse, including its arrow at the screen edge and its group icon. Only one marker can be the waypoint: turning it on for another one switches the old one off. |
-| **Cog** (top right) | Settings for all markers: the **AUTO size range**, "L within" and "S beyond" (defaults 500 m and 5 km). Type e.g. `800m` or `1.5km` and press Enter. "S beyond" must be bigger than "L within". Allowed: 10 m to 10,000 km. |
+| **Icon** | 46 pictures in five groups: **points of interest** (pin, star, flag, target, warning, danger...), **ships**, **bases**, **asteroids and ore**, and **combat**. Hover over one to see its name. |
+| **Size** | **S** (small), **M** (normal), **L** (large) or **XL** (extra large). |
+| **Cog** (top right of the marker panel) | Settings for all markers: **marker names on the HUD** and **own ship antenna** (both explained below). |
 
-The style section fits any screen size: rows wrap on a narrow panel, and it scrolls if there is
-not enough room.
+About the icons: every picture already ships with the game, so players without the plugin see
+your chosen icon too. The game has no ready-made "ship", "base" or "asteroid" marker symbols,
+so those groups use the closest pictures it has: a cockpit, a colony symbol, a rock, and so on.
+Some are full-colour pictures and not flat symbols. An icon colour other than white tints the
+whole picture, so leave the icon colour on `=` with white text, or pick white, to see a picture
+in its own colours.
+
+The marker panel is made wider and taller so everything fits without scrolling on a normal
+screen. On a small screen the style section scrolls if there is not enough room.
 
 ## Keys
 
@@ -73,8 +84,8 @@ The game shows a marker's name and distance on the HUD only while the exact midd
 screen is on that marker. In first person that is the marker you fly towards; in third person
 it rarely is, so you usually see icons with no text.
 
-To change that: open the map's GPS tab, select one of your own markers, click the cog (⚙) and
-under **MARKER NAMES ON HUD** choose **ALWAYS**. Every marker on screen then shows its name and
+To change that: open the map's GPS tab, select one of your own markers, click the cog at the
+top right of the marker panel and under **MARKER NAMES ON HUD** choose **ALWAYS**. Every marker on screen then shows its name and
 distance all the time, in first and third person. Choose **AIMED AT** to go back to the game's
 way. It is off (AIMED AT) until you change it, it applies to all markers, and the map screen is
 not affected.
@@ -84,8 +95,8 @@ not affected.
 A ship's antenna puts a marker on your HUD so you can find the ship. When you are in its
 cockpit, that marker sits on top of you, and at speed it trails behind and chases you.
 
-To hide it: open the map's GPS tab, select one of your own markers, click the cog (⚙) and under
-**OWN SHIP ANTENNA** choose **HIDE**. The marker then disappears from your HUD only while you
+To hide it: open the map's GPS tab, select one of your own markers, click the cog at the top
+right of the marker panel and under **OWN SHIP ANTENNA** choose **HIDE**. The marker then disappears from your HUD only while you
 sit in a cockpit of that ship, and is back the moment you get out. The antenna is not switched
 off: other players still see it, and so do you from outside. Choose **SHOW** to go back to the
 game's way. It is off (SHOW) until you change it, and the map screen is not affected.
@@ -94,14 +105,29 @@ Good to know: the game does not tell your PC which ship an antenna marker belong
 plugin goes by position. Another ship's antenna within about 15 m of yours (more at speed, up
 to 120 m) is hidden too while you pilot.
 
+## Coming from an older version
+
+Versions before 0.2.0 also had an **AUTO** size (by distance) and a **WAYPOINT** switch. Both
+are gone: AUTO did not work well, and the game's own waypoint feature covers the other.
+
+Your existing markers keep working, and nothing is lost:
+
+- A marker that was set to AUTO is now normal size (M). Old L and XL markers stay L and XL, at
+  the new, smaller sizes.
+- The waypoint switch is simply forgotten.
+- The plugin quietly rewrites its own short tag at the end of such a marker's description the
+  first time the marker is drawn on the HUD or selected on the GPS screen. Your own description
+  text, the marker's name, position, colours and icon are not touched.
+- The two AUTO distances are removed from the settings file; your other two options are kept.
+
 ## Where your choices are saved
 
 | What | Where |
 |---|---|
 | Text colour | The marker's own colour (a game setting). |
 | Icon | The marker's own icon (a game setting). |
-| Size, icon colour, waypoint | A short tag at the end of the marker's description, e.g. `[igm size=1.4 icon=FF8A1F]` or `[igm size=auto wp=1]`. |
-| AUTO size range, marker names option, own ship antenna option | `%APPDATA%\SpaceEngineers2\ImprovedGPSMarkers\settings.txt` (four lines: `near=500`, `far=5000`, `names=0` and `ownship=0`). |
+| Size, icon colour | A short tag at the end of the marker's description, e.g. `[igm size=l icon=FF8A1F]`. |
+| Marker names option, own ship antenna option | `%APPDATA%\SpaceEngineers2\ImprovedGPSMarkers\settings.txt` (two lines: `names=0` and `ownship=0`). |
 | Log | `%APPDATA%\SpaceEngineers2\ImprovedGPSMarkers\ImprovedGPSMarkers_<date>_<time>_<number>.log` (the newest 10 are kept). |
 
 The plugin has no save file of its own for markers: the game saves them with your world.
@@ -112,14 +138,17 @@ The plugin has no save file of its own for markers: the game saves them with you
 - **Multiplayer:** a style is a normal change to a marker, so the game syncs it exactly as it
   does when you rename a marker. The plugin sends nothing itself. Other players who do not have
   the plugin see your chosen icon and text colour, but a plain white icon at normal size. Players
-  who do have the plugin see your full style. The AUTO size range is a setting on your own PC and
-  is not shared.
+  who do have the plugin see your full style. The two cog settings are on your own PC and are
+  not shared.
 
 ## Known limits
 
 - Built against Space Engineers 2 4.1.1.97 (Steam). A game update can switch a part off; the
   log says which (see [Troubleshooting](docs/TROUBLESHOOTING.md)).
-- The marker list on the left of the GPS screen may show the old icon until it refreshes.
+- In the marker list the icon is shown in its own colours, with the marker's colours as a bar and
+  a line beside it: the game's menus cannot recolour a picture (only the HUD can).
+- The new icons were chosen from the game's files for version 4.1.1.97. If a game update removes
+  a picture, that icon is no longer offered and a marker using it shows the default pin.
 - Only your personal markers can be styled.
 - A very long marker description may be shortened (from the end) to make room for the tag, because
   the game allows 250 characters.

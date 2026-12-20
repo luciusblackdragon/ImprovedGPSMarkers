@@ -82,6 +82,9 @@ public class ImprovedGPSMarkersPlugin : IPlugin, IDisposable
                     // the name given here keeps this plugin's changes separate from other plugins'.
                     try { Feature.InstallAll(new HarmonyLib.Harmony("se2.improvedgpsmarkers")); }
                     catch (Exception ex) { Log.Write($"Install failed: {ex}"); }
+                    // Read the small settings file now, so the HUD never has to stop and read it.
+                    try { Settings.Preload(); }
+                    catch (Exception ex) { Log.Write($"Settings not preloaded ({ex.GetType().Name})."); }
                 }
             }
         }

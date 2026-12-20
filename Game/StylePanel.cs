@@ -3,23 +3,22 @@
 // -------------------------------------------------------------------------------------
 // IN PLAIN ENGLISH
 //   When you open the map and go to the GPS tab, the game shows a detail panel for the
-//   selected marker (its name and coordinates). This file adds a "style" section under it:
-//       WAYPOINT     - at the top: ON makes this your one active waypoint (see Game\Waypoint.cs)
-//       ⚙ (cog)      - top right: settings for ALL markers - the AUTO size range, and
+//   selected marker (its name and coordinates). This file adds to that panel:
+//       a COG button - top right of the panel: opens the settings for ALL markers -
 //                      whether marker names always show on the HUD, and whether your own
 //                      ship's antenna marker is hidden while you pilot it
-//                      (L closer than the first distance, S further than the second, M between)
 //       TEXT COLOUR  - 12 colours for the marker's name and distance
 //       ICON COLOUR  - "=" (same as the text) or one of the 12 colours, for the icon
 //       ICON         - the icons the game has (see Game\IconCatalog.cs)
-//       SIZE         - S, M, L, XL, or AUTO (by distance)
+//       SIZE         - S, M, L or XL
 //   The tile matching the marker's current style has a white outline.
 //
-//   The section fits whatever screen size you play at: rows wrap onto more lines when the
-//   panel is narrow, and if it's still taller than the space left on screen it scrolls.
+//   The panel is made wider and as tall as it needs to be, so every row fits on one line
+//   and the game's panel background reaches down behind the new rows. On a small screen,
+//   if it would run off the bottom, the new rows scroll instead.
 //
-//   The section only appears for YOUR PERSONAL markers. Mission and system markers
-//   can't be edited, so for those it stays hidden.
+//   The game only shows this panel for YOUR PERSONAL markers. Mission and system markers
+//   can't be edited, so there is nothing to change for those.
 //
 //   Clicking a tile changes the marker itself. The game then saves the change with the
 //   world and, in multiplayer, sends it to the server - exactly as when you rename a
@@ -89,7 +88,13 @@ internal static class StylePanel
         }
     });
 
-    /// <summary>Adds the style section as a new bottom row of the game's panel layout.</summary>
+    // The panel's new width. The game's is 350; 550 lets the longest icon group (16 tiles) sit on one line,
+    // with room to spare for a scroll bar on a small screen.
+    private const double PanelWidth = 550;
+    // The height the game gives the panel's background (GPSView: the "PrimaryPanel" behind it).
+    private const double GameBackHeight = 235;
+
+    /// <summary>Adds the cog to the panel's top line and the style section as a new bottom row.</summary>
     private static void Attach(GPSMarkerDetail detail)
     {
         if (detail.Content is not Grid grid)
@@ -97,11 +102,15 @@ internal static class StylePanel
             Log.Write("GPSMarkerDetail layout changed (no root Grid) - style panel not added.");
             return;
         }
-        var view = new View(detail);
+        var view = new View(detail, grid);
         grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
         grid.Height = double.NaN; // the game fixed the panel's height; let it grow to fit the new row
+        grid.Width = PanelWidth;  // ...and make it wide enough for every row to fit on one line
         Grid.SetRow(view.Host, grid.RowDefinitions.Count - 1);
         grid.Children.Add(view.Host);
+        // The cog: top line of the panel (beside the "marker name" heading), right-hand end.
+        Grid.SetRow(view.Cog, 0);
+        grid.Children.Add(view.Cog);
         Log.Write("Style panel added to the GPS marker detail.");
     }
 
@@ -124,16 +133,13 @@ internal static class StylePanel
         private readonly GPSMarkerDetail _detail;   // the game's panel it sits in
         private readonly WrapPanel _colors = new() { Orientation = Orientation.Horizontal };     // TEXT COLOUR row
         private readonly WrapPanel _iconColors = new() { Orientation = Orientation.Horizontal }; // ICON COLOUR row ([0] is "=")
-        private readonly WrapPanel _icons = new() { Orientation = Orientation.Horizontal };      // ICON row
+        private readonly StackPanel _icons = new() { Spacing = 2 };                              // ICON rows, one per group
+        private readonly List<Border> _iconTiles = new();                                        // every icon tile, in the same order as _iconSet
         private readonly WrapPanel _sizes = new() { Orientation = Orientation.Horizontal };      // SIZE row
-        private readonly WrapPanel _range = new() { Orientation = Orientation.Horizontal };      // AUTO RANGE row (in the cog's settings)
         private readonly StackPanel _settings = new() { Spacing = 4, IsVisible = false };      // what the cog opens
-        private readonly TextBox _nearBox = new() { Width = 72, FontSize = 13 };   // "L within" distance
-        private readonly TextBox _farBox = new() { Width = 72, FontSize = 13 };    // "S beyond" distance
-        private readonly TextBlock _waypointText = new() { FontSize = 13, FontWeight = FontWeight.SemiBold,
-            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        private Border _waypointTile = null!;
-        private Border _cogTile = null!;
+        public readonly Border Cog;                 // the settings button, top right of the game's panel
+        private readonly Grid _grid;                // the game panel's own layout
+        private Control? _back;                     // the game's background behind the panel (stretched to fit)
         private Border _namesAimedTile = null!, _namesAlwaysTile = null!;   // MARKER NAMES choice (in the cog's settings)
         private Border _ownShowTile = null!, _ownHideTile = null!;          // OWN SHIP ANTENNA choice (in the cog's settings)
 
@@ -145,9 +151,10 @@ internal static class StylePanel
         private readonly List<TextBlock> _headers = new();
 
         /// <summary>Builds all the rows and tiles, and starts following the selected marker.</summary>
-        public View(GPSMarkerDetail detail)
+        public View(GPSMarkerDetail detail, Grid grid)
         {
             _detail = detail;
+            _grid = grid;
             Root = new StackPanel { Margin = new Thickness(8, 4, 8, 8), Spacing = 4 };
             Host = new ScrollViewer
             {
@@ -156,28 +163,21 @@ internal static class StylePanel
                 VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             };
 
-            // Top line: WAYPOINT on the left (always in view), the settings cog on the right.
-            var top = new DockPanel { LastChildFill = false };
-            _cogTile = Tile(new TextBlock { Text = "⚙", FontSize = 16, Foreground = Selected,
-                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
-                "Settings for all markers (AUTO size range, marker names, own ship's antenna)", ToggleSettings);
-            DockPanel.SetDock(_cogTile, Dock.Right);
-            top.Children.Add(_cogTile);
-            var wpLabel = Header("WAYPOINT");
-            wpLabel.VerticalAlignment = VerticalAlignment.Center;
-            wpLabel.Margin = new Thickness(0, 0, 8, 4);
-            top.Children.Add(wpLabel);
-            _waypointTile = Tile(_waypointText, "Make this your active waypoint (one at a time). It is drawn slightly larger with a gentle pulse on the HUD.",
-                () => Apply(Waypoint.Toggle));
-            _waypointTile.Width = 56;
-            top.Children.Add(_waypointTile);
-            Root.Children.Add(top);
+            // The cog button. It is DRAWN as a shape rather than typed as a character, because
+            // the game's font has no cog character.
+            // (The hole in the middle is a dark dot drawn on top of the wheel.)
+            var wheel = new Panel { Width = 18, Height = 18, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            wheel.Children.Add(new Avalonia.Controls.Shapes.Path { Data = CogShape(), Fill = Selected, Width = 18, Height = 18, Stretch = Stretch.Uniform });
+            wheel.Children.Add(new Avalonia.Controls.Shapes.Ellipse { Width = 6, Height = 6, Fill = new SolidColorBrush(Color.FromRgb(0x1A, 0x22, 0x2A)),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+            Cog = Tile(wheel, "Settings for all markers (marker names on the HUD, your own ship's antenna)", ToggleSettings);
+            Cog.HorizontalAlignment = HorizontalAlignment.Right;
+            Cog.VerticalAlignment = VerticalAlignment.Center;
+            Cog.Margin = new Thickness(0, 0, 10, 0);
 
-            // The cog's settings: the AUTO size range, shared by every marker set to AUTO.
-            _settings.Children.Add(Header("AUTO SIZE RANGE · ALL MARKERS"));
-            _settings.Children.Add(_range);
-            // ...and whether names are always shown on the HUD, or only for the marker you aim at.
-            _settings.Children.Add(Header("MARKER NAMES ON HUD · ALL MARKERS"));
+            // The cog's settings: whether names are always shown on the HUD, or only for the
+            // marker you aim at...
+            _settings.Children.Add(Header("MARKER NAMES ON HUD - ALL MARKERS"));
             var names = new WrapPanel { Orientation = Orientation.Horizontal };
             _namesAimedTile = Tile(TileText("AIMED AT"), "The game's way: a marker's name shows only while the middle of your screen is on it. In third person that is rarely the marker you fly towards.",
                 () => { Settings.SetAlwaysNames(false); ShowNames(); });
@@ -189,7 +189,7 @@ internal static class StylePanel
             names.Children.Add(_namesAlwaysTile);
             _settings.Children.Add(names);
             // ...and whether your own ship's antenna marker is hidden while you pilot that ship.
-            _settings.Children.Add(Header("OWN SHIP ANTENNA · WHILE PILOTING"));
+            _settings.Children.Add(Header("OWN SHIP ANTENNA - WHILE PILOTING"));
             var own = new WrapPanel { Orientation = Orientation.Horizontal };
             _ownShowTile = Tile(TileText("SHOW"), "The game's way: the antenna marker of the ship you are flying stays on your HUD.",
                 () => { Settings.SetHideOwnAntenna(false); ShowNames(); });
@@ -245,33 +245,8 @@ internal static class StylePanel
                 var text = new TextBlock { Text = label, FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Selected,
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
                 var tile = Tile(text, tip, () => Apply(m => m.Description = MarkerStyle.WithSize(m.Description, scale)));
-                tile.Width = scale == MarkerStyle.AutoSize ? 56 : 40; // "AUTO" needs a wider button
+                tile.Width = 40;
                 _sizes.Children.Add(tile);
-            }
-
-            // AUTO RANGE: "L within [500 m]   S beyond [5 km]". A typed distance is applied when you
-            // press Enter or click elsewhere; anything that isn't a sensible distance is undone.
-            // Each label stays with its box when the row wraps on a narrow panel.
-            foreach (var (text, box) in new[] { ("L within", _nearBox), ("S beyond", _farBox) })
-            {
-                var pair = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 12, 4) };
-                pair.Children.Add(Label(text));
-                pair.Children.Add(box);
-                _range.Children.Add(pair);
-            }
-            ToolTip.SetTip(_nearBox, "Large icon when closer than this. Type e.g. 500, 800m, 1.5km");
-            ToolTip.SetTip(_farBox, "Small icon when further than this. Normal size in between.");
-            foreach (var box in new[] { _nearBox, _farBox })
-            {
-                // "Tunnel" = see the key before the text box itself does, so Enter is never swallowed.
-                // Enter is marked "handled" so it goes no further (the GPS screen never sees it).
-                box.AddHandler(InputElement.KeyDownEvent, (object? _, KeyEventArgs e) =>
-                {
-                    if (e.Key != Key.Enter) return;
-                    e.Handled = true;
-                    _feature.Run(CommitRange);
-                }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-                box.LostFocus += (_, _) => _feature.Run(CommitRange);
             }
 
             // (The ICON row is filled in later, by BuildIcons, once the game's icon list is known.)
@@ -280,11 +255,13 @@ internal static class StylePanel
             // the GPS screen, so staying connected to them would keep this panel in memory forever.
             detail.DataContextChanged += (_, _) => _feature.Run(() => { if (_attached) BindVm(_detail.DataContext as GPSViewModel); });
             // Keep the section within the screen: never taller than the space below its top edge.
-            Host.LayoutUpdated += (_, _) => _feature.Run(FitToScreen);
-            Settings.Preload(); // read the AUTO range now, on the screen thread, not later in the HUD
+            // ...and keep the game's panel background as tall as the panel now is.
+            Host.LayoutUpdated += (_, _) => _feature.Run(() => { FitToScreen(); FitBackground(); });
+            Settings.Preload(); // read the settings file now, on the screen thread, not later in the HUD
             detail.AttachedToVisualTree += (_, _) => _feature.Run(() =>
             {
                 _attached = true;
+                FindBackground();
                 ApplyThemeText();
                 BindVm(_detail.DataContext as GPSViewModel);
             });
@@ -303,33 +280,60 @@ internal static class StylePanel
             return t;
         }
 
-        /// <summary>Makes a small inline label such as "L within".</summary>
-        private TextBlock Label(string text) =>
-            new() { Text = text, FontSize = 13, Foreground = Muted, VerticalAlignment = VerticalAlignment.Center };
-
         /// <summary>
-        /// Applies the distances typed in the AUTO RANGE boxes to ALL markers (see Settings.cs). If
-        /// either isn't a sensible distance, or "S beyond" isn't further than "L within", nothing
-        /// changes and the boxes show the current values again.
+        /// The outline of a cog wheel: eight square teeth around a disc. Worked out with a little
+        /// trigonometry instead of using a picture file, so the plugin still ships no images of
+        /// its own.
         /// </summary>
-        private void CommitRange()
+        private static Geometry CogShape()
         {
-            if (MarkerStyle.TryParseDistance(_nearBox.Text, out int near) &&
-                MarkerStyle.TryParseDistance(_farBox.Text, out int far) && far > near &&
-                (near == Settings.Near && far == Settings.Far || Settings.SetRange(near, far)))
+            const int teeth = 8;
+            const double outer = 10, root = 7.4;
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            var sb = new System.Text.StringBuilder();
+            double step = 2 * Math.PI / teeth;
+            for (int i = 0; i < teeth; i++)
             {
-                _nearBox.Text = MarkerStyle.FormatDistance(near);
-                _farBox.Text = MarkerStyle.FormatDistance(far);
+                double a = i * step;
+                // Each tooth: two corners on the outer circle, then two on the inner ("root") circle.
+                foreach (var (angle, radius) in new[] { (a - step * 0.16, outer), (a + step * 0.16, outer), (a + step * 0.30, root), (a + step * 0.70, root) })
+                    sb.Append(sb.Length == 0 ? "M " : "L ")
+                      .Append((radius * Math.Cos(angle)).ToString("0.###", inv)).Append(',')
+                      .Append((radius * Math.Sin(angle)).ToString("0.###", inv)).Append(' ');
             }
-            else
-                ShowRange();
+            sb.Append("Z");
+            return Geometry.Parse(sb.ToString());
         }
 
-        /// <summary>Shows the current AUTO range in the two boxes (a box you are typing in is left alone).</summary>
-        private void ShowRange()
+        /// <summary>
+        /// Finds the game's background behind this panel: a separate bordered box in the same cell
+        /// of the GPS screen's layout, which the game gives a fixed height. Found by its place and
+        /// that height, so if a game update changes the layout it is simply not found (and the
+        /// new rows then just show without a background).
+        /// </summary>
+        private void FindBackground()
         {
-            if (!_nearBox.IsFocused) _nearBox.Text = MarkerStyle.FormatDistance(Settings.Near);
-            if (!_farBox.IsFocused) _farBox.Text = MarkerStyle.FormatDistance(Settings.Far);
+            if (_back != null || _detail.Parent is not Grid screen)
+                return;
+            int column = Grid.GetColumn(_detail), row = Grid.GetRow(_detail);
+            foreach (var child in screen.Children)
+                if (!ReferenceEquals(child, _detail) && Grid.GetColumn(child) == column && Grid.GetRow(child) == row &&
+                    Math.Abs(child.Height - GameBackHeight) < 0.5)
+                {
+                    _back = child;
+                    return;
+                }
+            Log.Write("GPS screen layout changed (panel background not found) - the style rows show without a background.");
+        }
+
+        /// <summary>Makes the game's background as tall as the panel is now (never shorter than the game made it).</summary>
+        private void FitBackground()
+        {
+            if (_back == null)
+                return;
+            double wanted = Math.Max(GameBackHeight, Math.Ceiling(_grid.Bounds.Height));
+            if (double.IsFinite(wanted) && Math.Abs(_back.Height - wanted) > 1)
+                _back.Height = wanted; // changes only when the panel's height changes, so this settles at once
         }
 
         /// <summary>The words on a wide tile.</summary>
@@ -354,8 +358,8 @@ internal static class StylePanel
         private void ToggleSettings()
         {
             _settings.IsVisible = !_settings.IsVisible;
-            if (_settings.IsVisible) { ShowRange(); ShowNames(); }
-            Mark(_cogTile, _settings.IsVisible);
+            if (_settings.IsVisible) ShowNames();
+            Mark(Cog, _settings.IsVisible);
         }
 
         /// <summary>
@@ -395,7 +399,7 @@ internal static class StylePanel
         {
             var tile = new Border
             {
-                Width = 30, Height = 30, Margin = new Thickness(0, 0, 4, 4), CornerRadius = new CornerRadius(3),
+                Width = 28, Height = 28, Margin = new Thickness(0, 0, 4, 4), CornerRadius = new CornerRadius(3),
                 Background = TileBack, BorderBrush = Outline, BorderThickness = new Thickness(1),
                 Child = content, Cursor = new Cursor(StandardCursorType.Hand),
             };
@@ -436,7 +440,7 @@ internal static class StylePanel
 
         /// <summary>
         /// Shows the section for the newly selected marker if it's a personal (editable) one, and
-        /// hides it otherwise. Listens for changes to that marker so the outlines stay correct.
+        /// hides it otherwise. A marker still carrying settings from an older version is tidied. Listens for changes to that marker so the outlines stay correct.
         /// </summary>
         private void Select(GPSMarkerViewModel? markerVm)
         {
@@ -448,37 +452,50 @@ internal static class StylePanel
                 _marker.PropertyChanged += OnMarkerChanged;
                 if (!IconCatalog.IsRegistered(_marker.Icon))
                     MarkerRender.Repair(_marker); // its icon can't be drawn: fix it (see MarkerRender.cs)
+                if (MarkerStyle.Read(_marker.Description).Outdated)
+                    MarkerRender.Tidy(_marker);   // settings from an older version: rewrite them
             }
             Host.IsVisible = _marker != null;
             Highlight();
         }
 
-        /// <summary>The marker changed (this arrives on the game thread): refresh the outlines on the UI thread.</summary>
+        /// <summary>The marker changed (this arrives on the game thread): refresh the outlines, and the list's icons, on the UI thread.</summary>
         private void OnMarkerChanged(object? sender, PropertyChangedEventArgs e)
         {
-            Avalonia.Threading.Dispatcher.UIThread.Post(() => _feature.Run(Highlight));
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => _feature.Run(() => { Highlight(); ListIcons.Refresh(); }));
         }
 
         /// <summary>
-        /// Fills the ICON row. Each icon's picture is loaded first; any icon whose picture can't be
-        /// loaded is left out, so every icon offered is one the game can really draw.
+        /// Fills the ICON rows, one row per group (points of interest, ships, bases...), each
+        /// with a small label. Each icon's picture is loaded first; any icon whose picture can't
+        /// be loaded is left out, so every icon offered is one the game can really draw.
         /// </summary>
         private void BuildIcons(GPSMarkersConfiguration? config)
         {
             var candidates = IconCatalog.Build(config);
             var shown = new List<ResourceHandle<TextureAsset>>();
             _icons.Children.Clear();
-            for (int i = 0; i < candidates.Count; i++)
+            _iconTiles.Clear();
+            string? group = null;
+            WrapPanel? row = null;
+            foreach (var (handle, groupName, name) in candidates)
             {
-                var handle = candidates[i];
                 IImage? img = null;
                 try { img = MarkupImageConvert.Convert(handle) as IImage; }
-                catch (Exception ex) { Log.Write($"Icon {handle}: no preview ({ex.Message}) - not offered."); }
+                catch (Exception ex) { Log.Write($"Icon {handle}: no preview ({ex.GetType().Name}) - not offered."); }
                 if (img == null)
                     continue;
-                string tip = IconCatalog.NameOf(i);
+                if (row == null || groupName != group)
+                {
+                    group = groupName;
+                    _icons.Children.Add(new TextBlock { Text = groupName, FontSize = 10, Foreground = Muted, Margin = new Thickness(0, 2, 0, 0) });
+                    row = new WrapPanel { Orientation = Orientation.Horizontal };
+                    _icons.Children.Add(row);
+                }
                 shown.Add(handle);
-                _icons.Children.Add(Tile(new Image { Source = img, Width = 22, Height = 22 }, tip, () => Apply(m => m.Icon = handle)));
+                var tile = Tile(new Image { Source = img, Width = 22, Height = 22 }, name, () => Apply(m => m.Icon = handle));
+                _iconTiles.Add(tile);
+                row.Children.Add(tile);
             }
             _iconSet = shown;
             Log.Write($"Icon picker: {_iconSet.Count} icons.");
@@ -495,8 +512,8 @@ internal static class StylePanel
             for (int i = 0; i < _colors.Children.Count; i++)
                 Mark(_colors.Children[i], MarkerStyle.SameColor(m.Color, MarkerStyle.Palette[i].Color));
             // ICON
-            for (int i = 0; i < _icons.Children.Count && i < _iconSet.Count; i++)
-                Mark(_icons.Children[i], _iconSet[i] == m.Icon);
+            for (int i = 0; i < _iconTiles.Count && i < _iconSet.Count; i++)
+                Mark(_iconTiles[i], _iconSet[i] == m.Icon);
             // ICON COLOUR ("=" when there's no separate icon colour)
             var extra = MarkerStyle.Read(m.Description);
             Mark(_iconColors.Children[0], extra.IconColor == null);
@@ -505,13 +522,6 @@ internal static class StylePanel
             // SIZE
             for (int i = 0; i < _sizes.Children.Count; i++)
                 Mark(_sizes.Children[i], Math.Abs(MarkerStyle.Sizes[i].Scale - extra.Size) < 0.01f);
-            // AUTO RANGE (in the cog's settings): the boxes aren't overwritten while you're typing in them.
-            ShowRange();
-            // WAYPOINT
-            bool active = extra.Waypoint && (Waypoint.Active == null || Waypoint.IsActive(m));
-            _waypointText.Text = active ? "ON" : "OFF";
-            _waypointText.Foreground = active ? Selected : Muted;
-            Mark(_waypointTile, active);
         }
 
         /// <summary>Outlines one tile in white (selected) or the normal thin outline.</summary>

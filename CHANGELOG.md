@@ -3,6 +3,24 @@
 The version number goes up with every change. It is set in `<Version>` in
 `ImprovedGPSMarkers.csproj` and shown by the SE2 Plugin Loader.
 
+## 0.2.0
+
+- **AUTO size removed.** It did not work well. Markers that used it are now normal size (M).
+- **Sizes made gentler.** S is 0.8, M is 1 (the game's size), L is 1.2 and XL is 1.45 times
+  the game's size. XL used to be 1.85 times, which was far too big. Markers that were L or XL
+  stay L or XL at the new sizes.
+- **46 icons in five groups:** points of interest, ships, bases, asteroids and ore, and
+  combat. All are pictures that ship with the game, so players without the plugin see them too.
+- **The GPS list shows each marker's icon and colours**, at the left of its name.
+- **Waypoint switch removed.** The game's own waypoint feature does the job.
+- **The settings button is now a proper cog, at the top right of the marker panel.** The old
+  one sat under the coordinates and the game's font could not show its symbol.
+- **The marker panel is wider and taller**, so every row fits on one line and the panel's
+  background reaches behind all of it.
+- **Old markers and settings are tidied automatically.** Anything an older version stored for
+  AUTO or the waypoint is quietly removed from a marker the first time it is drawn or selected,
+  and from the settings file. Your own description text and your other settings are kept.
+
 ## 0.1.6
 
 - **New option: hide your own ship's antenna marker while you fly it.** Click the cog on the

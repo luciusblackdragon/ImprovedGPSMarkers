@@ -7,7 +7,7 @@ data.
 
 - **No internet:** the plugin never connects to the internet or any server, so it sends nothing.
 - **No personal data:** it collects nothing about you, your PC or your Steam account.
-- **Two small local files:** its own log, and a settings file holding the AUTO size range
+- **Two small local files:** its own log, and a settings file holding its two on/off options
   (two numbers). Both stay on your PC.
 - **Changes only your own markers:** it only changes the style of personal markers, and only
   when you click in the style picker.
@@ -30,11 +30,12 @@ what it was built against). The only deletion is old log files, as described bel
 | The game's own GPS settings and icon list | To offer only icons the game really has. |
 | Its own program file (`ImprovedGPSMarkers.dll`) | A start-up check that every part of the game it uses still exists. |
 
-The settings file is also written when you change the AUTO size range. It is a tiny two-line file
-that is rewritten in one go; if it is ever damaged, it is ignored and the defaults are used.
+The settings file is written when you change one of the two options under the cog, and once
+more if it still holds lines from an older version (they are removed). It is a tiny two-line
+file.
 
-Besides its own settings file (read strictly: only `near` and `far`, only whole numbers in range,
-only a small file), it doesn't read your saves, documents, browser, other programs, or any other
+Besides its own settings file (read strictly: only `names` and `ownship`, only `0` or `1`, only a
+small file), it doesn't read your saves, documents, browser, other programs, or any other
 files.
 
 ## What the plugin writes
@@ -42,8 +43,8 @@ files.
 | What | Where | Contents |
 |---|---|---|
 | A log file | `%APPDATA%\SpaceEngineers2\ImprovedGPSMarkers\ImprovedGPSMarkers_<date>_<time>_<number>.log` | Start-up messages, which features are ON or OFF, the game version, and any errors. |
-| A settings file | `%APPDATA%\SpaceEngineers2\ImprovedGPSMarkers\settings.txt` | Four lines: the AUTO size range in metres, e.g. `near=500` and `far=5000`, `names=0` or `names=1` (always show marker names), and `ownship=0` or `ownship=1` (hide your own ship's antenna marker while piloting). Nothing else. |
-| Your marker styles | Inside your markers, in the game's own world save | Colour, icon, and a short `[igm …]` tag such as `[igm size=1.4 icon=FF8A1F]`. |
+| A settings file | `%APPDATA%\SpaceEngineers2\ImprovedGPSMarkers\settings.txt` | Two lines: `names=0` or `names=1` (always show marker names), and `ownship=0` or `ownship=1` (hide your own ship's antenna marker while piloting). Nothing else. |
+| Your marker styles | Inside your markers, in the game's own world save | Colour, icon, and a short `[igm …]` tag such as `[igm size=l icon=FF8A1F]`. |
 
 About the log:
 

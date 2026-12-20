@@ -11,14 +11,17 @@
 //   server. This plugin reuses them instead of inventing its own save file:
 //     - TEXT COLOUR  -> the marker's own colour (so players without the plugin still see it)
 //     - ICON         -> the marker's own icon
-//     - SIZE, a separate ICON COLOUR and the WAYPOINT flag have no place in the game's
-//       marker, so they are written as a short tag at the end of the marker's description,
-//       for example
-//           [igm size=1.4 icon=FF8A1F]      or      [igm size=auto wp=1]
-//     - The AUTO size distances apply to ALL markers, so they are kept in the plugin's own
-//       settings instead (see Settings.cs).
+//     - SIZE and a separate ICON COLOUR have no place in the game's marker, so they are
+//       written as a short tag at the end of the marker's description, for example
+//           [igm size=l icon=FF8A1F]
 //       "igm" stands for ImprovedGPSMarkers. The tag never leaves the marker, is never
 //       sent anywhere else, and contains only these settings.
+//
+//   OLDER VERSIONS
+//   Earlier versions of the plugin also had an AUTO size (by distance) and a WAYPOINT
+//   switch, and wrote sizes as numbers. Markers saved by those versions still work: the
+//   old tag is read, anything no longer used is ignored, and the tag is quietly rewritten
+//   in today's form the next time the marker is seen (see Game\MarkerRender.cs).
 //
 //   This file never talks to the game directly; it only works on plain values (text,
 //   numbers, colours), which makes it easy to read and safe to change.
@@ -58,73 +61,32 @@ internal static class MarkerStyle
     // ---------------------------------------------------------------------------------
     // THE SIZE LIST
     // Each entry is (button label, tooltip, how much bigger or smaller than normal).
-    // 1.0 is the game's normal size; 1.4 means 40% bigger; 0.75 means a quarter smaller.
-    // AUTO is a special value meaning "work the size out from the distance".
+    // 1.0 is the game's normal size; 1.2 means 20% bigger; 0.8 means a fifth smaller.
+    // The steps are deliberately gentle: XL is clearly bigger without filling the screen.
     // ---------------------------------------------------------------------------------
-
-    /// <summary>The special size value that means "size by distance".</summary>
-    public const float AutoSize = -1f;
-
     public static readonly (string Label, string Tooltip, float Scale)[] Sizes =
     {
-        ("S",    "Small",  0.75f),
-        ("M",    "Normal", 1.0f),
-        ("L",    "Large",  1.4f),
-        ("XL",   "Huge",   1.85f),
-        ("AUTO", "By distance: L when close, M in between, S far away", AutoSize),
+        ("S",  "Small",       0.8f),
+        ("M",  "Normal",      1.0f),
+        ("L",  "Large",       1.2f),
+        ("XL", "Extra large", 1.45f),
     };
 
-    // ---------------------------------------------------------------------------------
-    // SIZE BY DISTANCE (the AUTO option)
-    // AUTO switches between three of the fixed sizes (XL is never used by AUTO):
-    //     closer than "near"            -> L (large)
-    //     between "near" and "far"      -> M (normal)
-    //     further than "far"            -> S (small)
-    // "near" and "far" are set once for all markers (the cog on the GPS screen, see
-    // Settings.cs); these are the defaults.
-    // ---------------------------------------------------------------------------------
-    public const int DefaultNear = 500, DefaultFar = 5000;   // metres
-    public const int MinRange = 10, MaxRange = 10_000_000;   // 10 m to 10,000 km
-    private const float AutoLarge = 1.4f, AutoNormal = 1.0f, AutoSmall = 0.75f; // = L, M, S above
-
-    /// <summary>The AUTO size (L, M or S) for a marker this many metres away.</summary>
-    public static float DistanceScale(double meters, int near, int far)
+    /// <summary>The size for a name saved in a tag ("s", "m", "l", "xl"); false for anything else.</summary>
+    private static bool TrySizeByName(string name, out float scale)
     {
-        // "!(meters > near)" is also true for an invalid number, so bad input gives a
-        // sensible size instead of an error.
-        if (!(meters > near)) return AutoLarge;
-        if (meters >= far) return AutoSmall;
-        return AutoNormal;
+        foreach (var (label, _, s) in Sizes)
+            if (string.Equals(label, name, StringComparison.OrdinalIgnoreCase)) { scale = s; return true; }
+        scale = 1f;
+        return false;
     }
 
     /// <summary>
-    /// Reads a distance typed by the player: "500", "500m", "1.5km" or "2k". Returns false
-    /// (and changes nothing) for anything else, or a distance outside 10 m to 10,000 km.
+    /// Older versions saved the size as a number (0.75, 1, 1.4 or 1.85). This turns such a number
+    /// into today's size with the same NAME: an old "L" stays L, an old "XL" stays XL.
     /// </summary>
-    public static bool TryParseDistance(string? text, out int meters)
-    {
-        meters = 0;
-        string t = (text ?? "").Trim().ToLowerInvariant().Replace(" ", "");
-        if (t.Length == 0 || t.Length > 12)
-            return false;
-        double factor = 1;
-        if (t.EndsWith("km")) { factor = 1000; t = t[..^2]; }
-        else if (t.EndsWith("k")) { factor = 1000; t = t[..^1]; }
-        else if (t.EndsWith("m")) { t = t[..^1]; }
-        if (!double.TryParse(t, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double v) || !double.IsFinite(v))
-            return false;
-        v *= factor;
-        if (v < MinRange || v > MaxRange)
-            return false;
-        meters = (int)Math.Round(v);
-        return true;
-    }
-
-    /// <summary>A distance for display: "500 m", "1.5 km".</summary>
-    public static string FormatDistance(int meters) =>
-        // Three decimals keep every whole metre exact (1234 m = "1.234 km"), so reading the text
-        // back always gives the same number.
-        meters >= 1000 ? (meters / 1000.0).ToString("0.###", CultureInfo.InvariantCulture) + " km" : meters + " m";
+    private static float SizeFromOldNumber(float v) =>
+        v < 0.9f ? Sizes[0].Scale : v < 1.2f ? Sizes[1].Scale : v < 1.6f ? Sizes[2].Scale : Sizes[3].Scale;
 
     // ---------------------------------------------------------------------------------
     // THE DESCRIPTION TAG
@@ -132,15 +94,14 @@ internal static class MarkerStyle
 
     /// <summary>
     /// The settings the plugin keeps in the tag:
-    ///   Size      1 = normal, or AutoSize
+    ///   Size      1 = normal (one of the sizes in the list above)
     ///   IconColor empty = "same as the text colour"
-    ///   Waypoint  is this the player's active waypoint?
+    ///   Outdated  the tag was written by an older version and should be rewritten (not saved)
     /// </summary>
-    public readonly record struct Extra(float Size, ColorSRGB? IconColor, bool Waypoint = false)
+    public readonly record struct Extra(float Size, ColorSRGB? IconColor, bool Outdated = false)
     {
         /// <summary>No tag: normal size, icon the same colour as the text.</summary>
         public static readonly Extra None = new(1f, null);
-        public bool IsAuto => Size == AutoSize;
     }
 
     // The game allows marker descriptions of at most 250 characters.
@@ -179,7 +140,7 @@ internal static class MarkerStyle
 
         float size = 1f;
         ColorSRGB? icon = null;
-        bool waypoint = false;
+        bool outdated = false;
         try
         {
             var m = Tag.Match(description);
@@ -190,32 +151,40 @@ internal static class MarkerStyle
                     string key = p.Groups[1].Value, val = p.Groups[2].Value;
                     if (key == "size")
                     {
-                        if (val == "auto")
-                            size = AutoSize;
-                        // SAFETY: "NaN" (not-a-number) and "Infinity" count as numbers to the
-                        // computer, so they are rejected explicitly; real sizes are kept between
-                        // 0.5x and 2.5x whatever the tag says.
+                        // Today's form: the size's name.
+                        if (TrySizeByName(val, out float named))
+                            size = named;
+                        // Older form: a number. "NaN" (not-a-number) and "Infinity" count as numbers
+                        // to the computer, so they are rejected explicitly.
                         else if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out float v) && float.IsFinite(v))
-                            size = Math.Clamp(v, 0.5f, 2.5f);
+                        {
+                            size = SizeFromOldNumber(v);
+                            outdated = true;
+                        }
+                        // Anything else - including the old "auto" - means normal size.
+                        else
+                            outdated = true;
                     }
                     // A colour is 6 hexadecimal digits: two each for red, green and blue (e.g. FF8A1F).
                     else if (key == "icon" && val.Length == 6 &&
                              int.TryParse(val, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int rgb))
                         icon = new ColorSRGB((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
-                    // ("near" and "far" from older versions are ignored: the range is now one
-                    // setting for all markers. They disappear the next time the marker is changed.)
-                    else if (key == "wp" && val == "1")
-                        waypoint = true;
-                    // Any other name is ignored.
+                    // Any other name ("wp", "near", "far" from older versions, or anything
+                    // unknown) is ignored, and removed when the tag is rewritten.
+                    else
+                        outdated = true;
                 }
+                // A tag that says nothing (for example only "size=m") is not needed at all.
+                if (!outdated && size == 1f && icon == null)
+                    outdated = true;
             }
         }
         catch (RegexMatchTimeoutException)
         {
-            size = 1f; icon = null; waypoint = false; // too slow: use normal settings
+            size = 1f; icon = null; outdated = false; // too slow: use normal settings, change nothing
         }
 
-        var extra = new Extra(size, icon, waypoint);
+        var extra = new Extra(size, icon, outdated);
         if (Cache.Count > 512)
             Cache.Clear();
         Cache[description] = extra;
@@ -234,10 +203,10 @@ internal static class MarkerStyle
         catch (RegexMatchTimeoutException) { return description ?? ""; } // can't read it safely: change nothing
 
         var parts = new List<string>();
-        if (extra.IsAuto) parts.Add("size=auto");
-        else if (Math.Abs(extra.Size - 1f) > 0.001f) parts.Add("size=" + extra.Size.ToString("0.##", CultureInfo.InvariantCulture));
+        foreach (var (label, _, scale) in Sizes)
+            if (scale != 1f && Math.Abs(extra.Size - scale) < 0.01f)
+                parts.Add("size=" + label.ToLowerInvariant());
         if (extra.IconColor is { } c) parts.Add($"icon={c.R:X2}{c.G:X2}{c.B:X2}");
-        if (extra.Waypoint) parts.Add("wp=1");
         if (parts.Count == 0)
             return rest;
 
@@ -253,8 +222,11 @@ internal static class MarkerStyle
     /// <summary>The description with only the size changed.</summary>
     public static string WithSize(string? description, float size) => Write(description, Read(description) with { Size = size });
 
-    /// <summary>The description with only the waypoint flag changed.</summary>
-    public static string WithWaypoint(string? description, bool on) => Write(description, Read(description) with { Waypoint = on });
+    /// <summary>
+    /// The description with its tag rewritten in today's form: the same size and icon colour,
+    /// without anything older versions stored. The player's own text is untouched.
+    /// </summary>
+    public static string Tidy(string? description) => Write(description, Read(description));
 
     /// <summary>The description with only the icon colour changed (null = "same as text colour").</summary>
     public static string WithIconColor(string? description, ColorSRGB? color) => Write(description, Read(description) with { IconColor = color });

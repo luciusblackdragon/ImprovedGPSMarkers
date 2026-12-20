@@ -14,14 +14,13 @@ To open a folder, paste its path into the address bar of File Explorer.
 A healthy start looks like this:
 
 ```
-[ImprovedGPSMarkers] Plugin loaded (v0.1.4.0).
+[ImprovedGPSMarkers] Plugin loaded (v0.2.0.0).
 [ImprovedGPSMarkers] Reference check: checked 38 game types and 52 game members, 0 changed
 [ImprovedGPSMarkers] game 4.1.1.97
 [ImprovedGPSMarkers] Feature "Coloured, sized personal marker icons (HUD)": ON (3 hooks)
-[ImprovedGPSMarkers] Feature "Active waypoint highlight (HUD)": ON (2 hooks)
 [ImprovedGPSMarkers] Feature "Marker style picker (GPS screen)": ON (1 hooks)
 [ImprovedGPSMarkers] Style panel added to the GPS marker detail.
-[ImprovedGPSMarkers] Icon picker: 6 icons.
+[ImprovedGPSMarkers] Icon picker: 46 icons.
 [ImprovedGPSMarkers] Tint hook live (first personal marker drawn).
 ```
 
@@ -35,7 +34,11 @@ A healthy start looks like this:
 | `Icon picker: N icons` | How many icons are offered. |
 | `Icon … is not a registered texture … not offered` | The game lists an image it doesn't actually have, so it's skipped. This is harmless. |
 | `A personal marker had icon …, reset to the default personal icon` | A marker had an icon the game can't draw, so it was fixed automatically. |
-| `Tint hook live` / `Size hook live` / `Distance size live` / `Waypoint highlight live` | Confirms the HUD drawing works (each is shown once). |
+| `Tint hook live` / `Size hook live` | Confirms the HUD drawing works (each is shown once). |
+| `List icons added to the GPS marker list` / `List icons live` | The icon and colour marks in the GPS list are working. |
+| `A personal marker had settings from an older version (AUTO size / waypoint) - tidied` | A marker from before version 0.2.0 had its stored settings rewritten. Shown once; nothing of yours is lost. |
+| `Settings file tidied` | The AUTO distances of an older version were removed from the settings file. |
+| `N icon(s) are not in this game build - not offered` | A game update removed some pictures; the picker just leaves them out. |
 
 ## Symptoms and what to check
 
@@ -44,12 +47,13 @@ A healthy start looks like this:
 | No plugin log file at all | The plugin did not load. Check it is enabled in the SE2 Plugin Loader and the folder contains `ImprovedGPSMarkers.dll`. Look in the game log for "Plugin NOT loaded". |
 | No style picker on the GPS screen | Select one of your own markers. Then look for `Feature "Marker style picker (GPS screen)"` in the plugin log: `OFF` means a game update changed something. |
 | Markers are still white or the same size | Look for `Feature "Coloured, sized personal marker icons (HUD)"`: it should say `ON`. Only your personal markers are changed. |
-| The waypoint does not pulse | Look for `Feature "Active waypoint highlight (HUD)"`. It is off if the Render feature is off. |
-| Marker names only show when I aim at them | That is the game's way. Click the cog on the GPS screen and choose ALWAYS under MARKER NAMES ON HUD. If it has no effect, look for `Feature "Always show marker names (HUD option)"` in the plugin log: `OFF` means a game update changed something. |
+| The marker list has no icons | Look for `Feature "Marker icon and colour in the list (GPS screen)"`: `OFF`, or the line `GPS screen layout changed`, means a game update changed the list. |
+| The marker panel has no dark background behind the new rows | The log says `GPS screen layout changed (panel background not found)`. Everything still works; a game update moved the background. |
+| A marker I set to AUTO is now normal size | AUTO was removed in 0.2.0. Pick S, M, L or XL for it. |
+| Marker names only show when I aim at them | That is the game's way. Click the cog at the top right of the marker panel on the GPS screen and choose ALWAYS under MARKER NAMES ON HUD. If it has no effect, look for `Feature "Always show marker names (HUD option)"` in the plugin log: `OFF` means a game update changed something. |
 | My ship's antenna marker still shows while I fly it | Check the cog: OWN SHIP ANTENNA must be on HIDE, and you must be in a cockpit (not a passenger seat). In the plugin log, `Own-ship antenna option live (piloting a ship with N antenna(s))` shows how many antennas it found; `Feature "Hide your own ship's antenna marker while piloting (HUD option)": OFF` means a game update changed something. |
 | Another ship's antenna marker vanishes while I fly | It is very close to your own antenna (within 15 m, more at speed). Set OWN SHIP ANTENNA back to SHOW. |
-| AUTO size does not change | Check the cog settings: "S beyond" must be bigger than "L within". If you typed something odd, the old values come back. |
-| AUTO range resets to 500 m and 5 km | `settings.txt` was missing or unreadable. The log says `Settings file not readable` or `not saved`. |
+| My two cog settings went back to the defaults | `settings.txt` was missing or unreadable. The log says `Settings file not readable` or `not saved`. |
 | Game crashed | Send the newest plugin log and the game log. Look for `Feature ... error` lines just before it. |
 
 ## Common questions
