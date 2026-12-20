@@ -13,11 +13,17 @@
 //
 // HOW
 //   The game's antenna markers on your PC don't say which ship they belong to - only where
-//   they are. So, while you pilot, this notes where your ship's antennas are (a few times a
-//   second it re-reads which antennas the ship has; every tick, where they are now). An
-//   antenna marker that sits at one of those spots is your own ship's. Because the marker's
-//   position arrives a moment late, "at that spot" allows a little slack that grows with
-//   your speed (see Slack).
+//   they are. And on your PC a ship's blocks don't say which of them are antennas either
+//   (only the server knows that). But an antenna is always INSIDE its ship. So, while you
+//   pilot, this notes the box each part of your ship fits in (the main body, and any part
+//   on a rotor, hinge or piston), and where those boxes are right now. An antenna marker
+//   that sits inside one of those boxes is your own ship's.
+//
+//   Because the marker's position arrives a moment late, the boxes are treated as a little
+//   bigger than they are, and bigger still the faster you fly (see Slack).
+//
+//   Good to know: another ship's antenna that is inside your ship's box - for example a
+//   small ship parked in your hangar - is hidden too while you pilot.
 // =====================================================================================
 using System.Diagnostics;
 using System.Reflection;
@@ -40,17 +46,20 @@ internal static class OwnShip
     private const long SeatedMs = 500;
     /// <summary>How often the list of the ship's antennas is re-read (ms).</summary>
     private const long RescanMs = 2000;
-    /// <summary>A marker this close to one of your antennas is yours, standing still (metres).</summary>
+    /// <summary>How much bigger than the ship its boxes are treated as, standing still (metres).</summary>
     private const double SlackStill = 15;
     /// <summary>Extra slack per m/s of speed: the marker's position arrives late, so it trails behind (seconds).</summary>
     private const double SlackPerSpeed = 0.5;
     /// <summary>The slack never grows past this (metres), so a ship flying alongside is not hidden too.</summary>
     private const double SlackMost = 120;
-    /// <summary>A ship with more antennas than this only has the first ones tracked (a guard).</summary>
-    private const int MostAntennas = 64;
+    /// <summary>A ship with more separate parts than this only has the first ones tracked (a guard).</summary>
+    private const int MostParts = 64;
 
-    /// <summary>Where your ship's antennas are right now, and how much slack to allow. Never changed once made.</summary>
-    private sealed record Snapshot(Vector3D[] Antennas, double Slack, long At);
+    /// <summary>One part of your ship: the box it fits in (in its own measurements) and where it is now.</summary>
+    private readonly record struct Part(BoundingBox Box, WorldTransform Where);
+
+    /// <summary>Where the parts of your ship are right now, and how much slack to allow. Never changed once made.</summary>
+    private sealed record Snapshot(Part[] Parts, double Slack, long At);
 
     private static Feature _feature = null!;
     private static FieldInfo? _observedBlock;
@@ -58,7 +67,7 @@ internal static class OwnShip
 
     // Only touched by the cockpit's steering tick (one thread).
     private static CubeGridComponent? _grid;
-    private static readonly List<AntennaComponent> Antennas = new();
+    private static readonly List<CubeGridComponent> Parts = new();
     private static long _scanned;
     private static Vector3D _lastPosition;
     private static long _lastTicks;
@@ -79,7 +88,7 @@ internal static class OwnShip
     }
 
     /// <summary>
-    /// Runs every tick while you pilot. Notes where the ship's antennas are. Does nothing
+    /// Runs every tick while you pilot. Notes where the parts of the ship are. Does nothing
     /// (beyond one cheap check) while the option is off.
     /// </summary>
     private static void SeatedPostfix(CockpitInputHandlerComponent __instance)
@@ -88,21 +97,26 @@ internal static class OwnShip
         {
             _now = null;
             _grid = null;       // nothing is kept while the option is off
-            Antennas.Clear();
+            Parts.Clear();
             return;
         }
         if (_observedBlock!.GetValue(__instance) is not CubeBlockComponent { Grid: { } grid })
             return;
         long now = Environment.TickCount64;
 
-        // Which antennas does this ship have? Re-read now and then, and when you change ship.
+        // Which parts does this ship have (its body, and anything on rotors, hinges or pistons)?
+        // Re-read now and then, and when you change ship.
         if (!ReferenceEquals(grid, _grid) || now - _scanned > RescanMs)
         {
             _grid = grid;
             _scanned = now;
-            Antennas.Clear();
-            grid.VisitAllBlocksWithComponent<AntennaComponent>(a => { if (Antennas.Count < MostAntennas) Antennas.Add(a); });
-            if (!_loggedSeat) { _loggedSeat = true; Log.Write($"Own-ship antenna option live (piloting a ship with {Antennas.Count} antenna(s))."); }
+            Parts.Clear();
+            foreach (var entity in grid.GetAllGridsInShip())
+                if (Parts.Count < MostParts && entity.TryGet<CubeGridComponent>() is { } part)
+                    Parts.Add(part);
+            if (Parts.Count == 0)
+                Parts.Add(grid);
+            if (!_loggedSeat) { _loggedSeat = true; Log.Write($"Own-ship antenna option live (piloting a ship made of {Parts.Count} part(s))."); }
         }
 
         // How fast is the ship going? Worked out from how far it moved since the last tick.
@@ -123,23 +137,19 @@ internal static class OwnShip
             _lastTicks = ticks;
         }
 
-        // Where is each antenna now? (An antenna can sit on a moving part with its own grid.)
-        var spots = new Vector3D[Antennas.Count];
+        // The box each part fits in, and where that part is now.
+        var parts = new Part[Parts.Count];
         int n = 0;
-        foreach (var antenna in Antennas)
+        foreach (var part in Parts)
         {
-            if (antenna.Entity.TryGet<CubeBlockComponent>() is not { Grid: { } home } block)
+            var data = part.Entity.Data;
+            if (!data.TryGet<BoundingBoxData>(out var bounds) || !bounds.BoundingBox.Size.IsValid())
                 continue;
-            // The game puts the marker at the antenna block plus a small offset of the block's
-            // own (e.g. the tip of the mast). Same sum here, so the spot matches the marker.
-            WorldTransform homeTransform = home.Entity.Data.GetWorldTransform();
-            var place = block.Data.GetRelativeTransform();
-            Vector3 offset = Vector3.Transform(HUDMarkerPositionOffsetBaseComponent.GetOffsetOnEntity(antenna.Entity), place.Orientation);
-            spots[n++] = WorldTransform.Transform((Vector3D)((Vector3)place.Position + offset), homeTransform);
+            parts[n++] = new Part(bounds.BoundingBox, data.GetWorldTransform());
         }
-        if (n != spots.Length)
-            Array.Resize(ref spots, n);
-        _now = new Snapshot(spots, Math.Min(SlackStill + _speed * SlackPerSpeed, SlackMost), now);
+        if (n != parts.Length)
+            Array.Resize(ref parts, n);
+        _now = new Snapshot(parts, Math.Min(SlackStill + _speed * SlackPerSpeed, SlackMost), now);
     }
 
     /// <summary>Is this marker the antenna of the ship you are piloting right now?</summary>
@@ -148,17 +158,24 @@ internal static class OwnShip
         if (marker is not AntennaMarkersSessionComponent.AntennaHUDMarker)
             return false;
         Vector3D at = marker.Position;
-        double nearest = double.MaxValue;
-        foreach (var spot in snapshot.Antennas)
-            nearest = Math.Min(nearest, Vector3D.DistanceSquared(in at, in spot));
-        // Once: how far the first antenna marker seen is from your antennas, so the log can
-        // show whether the slack fits. (A distance only - no names, no positions.)
+        float slack = (float)snapshot.Slack;
+        // How far outside the nearest part's box the marker is (0 = inside it).
+        float nearest = float.MaxValue;
+        foreach (var part in snapshot.Parts)
+        {
+            // The marker's position as that part of the ship sees it, so the box test is a simple one.
+            Vector3 local = (Vector3)WorldTransform.TransformInv(at, part.Where);
+            Vector3 beyond = Vector3.Max(Vector3.Max(part.Box.Min - local, local - part.Box.Max), Vector3.Zero);
+            nearest = Math.Min(nearest, beyond.Length());
+        }
+        // Once: how far the first antenna marker seen is from your ship, so the log can show
+        // whether the slack fits. (A distance only - no names, no positions.)
         if (!_loggedNearest)
         {
             _loggedNearest = true;
-            Log.Write($"Own-ship antenna check: first antenna marker seen is {Math.Sqrt(nearest):0.0} m from your nearest antenna (slack {snapshot.Slack:0} m).");
+            Log.Write($"Own-ship antenna check: first antenna marker seen is {nearest:0.0} m outside your ship's box (slack {slack:0} m).");
         }
-        return nearest <= snapshot.Slack * snapshot.Slack;
+        return nearest <= slack;
     }
 
     /// <summary>
@@ -172,7 +189,7 @@ internal static class OwnShip
         try
         {
             var snapshot = _now;
-            if (snapshot == null || levelsOfDetail == LevelsOfDetail.Map || snapshot.Antennas.Length == 0)
+            if (snapshot == null || levelsOfDetail == LevelsOfDetail.Map || snapshot.Parts.Length == 0)
                 return true;
             if (Environment.TickCount64 - snapshot.At > SeatedMs || !Settings.HideOwnAntenna)
                 return true; // you've left the seat, or switched the option off

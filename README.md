@@ -4,7 +4,7 @@ A Space Engineers 2 client plugin for the SE2 Plugin Loader. Give your personal 
 their own **colour**, **icon** and **size**, so a base, an ore field and a danger zone don't
 all look like the same marker. The GPS list shows each marker's icon and colours too.
 
-Author: Lucius Blackdragon. Current version: 0.2.1.
+Author: Lucius Blackdragon. Current version: 0.2.2.
 
 ## Before you run it
 
@@ -102,8 +102,9 @@ off: other players still see it, and so do you from outside. Choose **SHOW** to 
 game's way. It is off (SHOW) until you change it, and the map screen is not affected.
 
 Good to know: the game does not tell your PC which ship an antenna marker belongs to, so the
-plugin goes by position. Another ship's antenna within about 15 m of yours (more at speed, up
-to 120 m) is hidden too while you pilot.
+plugin goes by position: an antenna marker inside the space your ship takes up is treated as
+yours. Another ship's antenna inside that space (a small ship parked in your hangar, say), or
+within about 15 m of it (more at speed, up to 120 m), is hidden too while you pilot.
 
 ## Coming from an older version
 

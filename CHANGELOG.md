@@ -3,6 +3,12 @@
 The version number goes up with every change. It is set in `<Version>` in
 `ImprovedGPSMarkers.csproj` and shown by the SE2 Plugin Loader.
 
+## 0.2.2
+
+- **Fixed: "hide own ship antenna" did nothing.** The plugin looked for the ship's antenna
+  blocks, but on your PC the game does not say which blocks are antennas, so it found none.
+  It now hides any antenna marker that is inside the space your ship takes up.
+
 ## 0.2.1
 
 - **Fewer icons: ten, on one line.** 0.2.0 offered 46, which pushed the marker panel off the

@@ -57,17 +57,19 @@ that style on the HUD. It also shows each marker's icon and colours in the GPS s
 Saved in the same file as a second line, `ownship=1` (hide) or `ownship=0` (show).
 
 On your PC an antenna marker only carries a name, a position and a range, not which ship it
-belongs to. So while you pilot (the cockpit's steering hook runs every tick), the plugin notes
-where the antennas of the ship you fly are: every 2 seconds it re-reads which antenna blocks
-the ship has, and every tick where they are now. Just before the game displays a marker or a
-group of overlapping markers on the HUD, any antenna marker within reach of one of those spots
-is taken out of the group for that one drawing. If the group is then empty, the game's
-drawing of it is skipped; this is the only place the plugin ever skips game code.
+belongs to. Your PC also can't tell which of a ship's blocks are antennas (only the server
+knows). But an antenna is always inside its ship. So while you pilot (the cockpit's steering
+hook runs every tick), the plugin notes the box each part of your ship fits in: every 2 seconds
+it re-reads which parts the ship has (its body, and anything on rotors, hinges or pistons), and
+every tick where they are now. Just before the game displays a marker or a group of overlapping
+markers on the HUD, any antenna marker inside one of those boxes is taken out of the group for
+that one drawing. If the group is then empty, the game's drawing of it is skipped; this is the
+only place the plugin ever skips game code.
 
-"Within reach" is 15 m standing still. The marker's position reaches your PC a moment late,
-so it trails behind a fast ship; the reach therefore grows by half a metre for every m/s of
-speed, up to 120 m. The antenna, its broadcast and the map screen are never touched, and half
-a second after you leave the seat the marker is drawn again.
+The boxes are treated as 15 m bigger than they are when standing still. The marker's position
+reaches your PC a moment late, so it trails behind a fast ship; the extra therefore grows by
+half a metre for every m/s of speed, up to 120 m. The antenna, its broadcast and the map screen
+are never touched, and half a second after you leave the seat the marker is drawn again.
 
 ### Always show marker names
 
