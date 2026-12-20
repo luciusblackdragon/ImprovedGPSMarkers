@@ -5,7 +5,8 @@
 //   When you open the map and go to the GPS tab, the game shows a detail panel for the
 //   selected marker (its name and coordinates). This file adds a "style" section under it:
 //       WAYPOINT     - at the top: ON makes this your one active waypoint (see Game\Waypoint.cs)
-//       ⚙ (cog)      - top right: settings for ALL markers - the AUTO size range
+//       ⚙ (cog)      - top right: settings for ALL markers - the AUTO size range, and
+//                      whether marker names always show on the HUD
 //                      (L closer than the first distance, S further than the second, M between)
 //       TEXT COLOUR  - 12 colours for the marker's name and distance
 //       ICON COLOUR  - "=" (same as the text) or one of the 12 colours, for the icon
@@ -132,6 +133,7 @@ internal static class StylePanel
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         private Border _waypointTile = null!;
         private Border _cogTile = null!;
+        private Border _namesAimedTile = null!, _namesAlwaysTile = null!;   // MARKER NAMES choice (in the cog's settings)
 
         // ---- What it's currently showing.
         private GPSViewModel? _vm;        // the game's GPS screen data (which marker is selected, etc.)
@@ -156,7 +158,7 @@ internal static class StylePanel
             var top = new DockPanel { LastChildFill = false };
             _cogTile = Tile(new TextBlock { Text = "⚙", FontSize = 16, Foreground = Selected,
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
-                "Settings for all markers (AUTO size range)", ToggleSettings);
+                "Settings for all markers (AUTO size range, marker names)", ToggleSettings);
             DockPanel.SetDock(_cogTile, Dock.Right);
             top.Children.Add(_cogTile);
             var wpLabel = Header("WAYPOINT");
@@ -172,6 +174,18 @@ internal static class StylePanel
             // The cog's settings: the AUTO size range, shared by every marker set to AUTO.
             _settings.Children.Add(Header("AUTO SIZE RANGE · ALL MARKERS"));
             _settings.Children.Add(_range);
+            // ...and whether names are always shown on the HUD, or only for the marker you aim at.
+            _settings.Children.Add(Header("MARKER NAMES ON HUD · ALL MARKERS"));
+            var names = new WrapPanel { Orientation = Orientation.Horizontal };
+            _namesAimedTile = Tile(TileText("AIMED AT"), "The game's way: a marker's name shows only while the middle of your screen is on it. In third person that is rarely the marker you fly towards.",
+                () => { Settings.SetAlwaysNames(false); ShowNames(); });
+            _namesAimedTile.Width = 84;
+            _namesAlwaysTile = Tile(TileText("ALWAYS"), "Every marker on screen shows its name and distance all the time, in first and third person.",
+                () => { Settings.SetAlwaysNames(true); ShowNames(); });
+            _namesAlwaysTile.Width = 72;
+            names.Children.Add(_namesAimedTile);
+            names.Children.Add(_namesAlwaysTile);
+            _settings.Children.Add(names);
             Root.Children.Add(_settings);
 
             Root.Children.Add(Header("TEXT COLOUR"));
@@ -304,11 +318,26 @@ internal static class StylePanel
             if (!_farBox.IsFocused) _farBox.Text = MarkerStyle.FormatDistance(Settings.Far);
         }
 
+        /// <summary>The words on a wide tile.</summary>
+        private TextBlock TileText(string text) => new()
+        {
+            Text = text, FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Selected,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        };
+
+        /// <summary>Outlines whichever MARKER NAMES choice is in use.</summary>
+        private void ShowNames()
+        {
+            bool always = Settings.AlwaysNames;
+            Mark(_namesAimedTile, !always);
+            Mark(_namesAlwaysTile, always);
+        }
+
         /// <summary>The cog was clicked: show or hide the settings for all markers.</summary>
         private void ToggleSettings()
         {
             _settings.IsVisible = !_settings.IsVisible;
-            if (_settings.IsVisible) ShowRange();
+            if (_settings.IsVisible) { ShowRange(); ShowNames(); }
             Mark(_cogTile, _settings.IsVisible);
         }
 

@@ -48,6 +48,18 @@ style on the HUD.
 - The **AUTO size range** applies to every marker, so it's one setting (the ⚙ cog), saved in
   `%APPDATA%\SpaceEngineers2\ImprovedGPSMarkers\settings.txt` as two lines such as `near=500`
   and `far=5000` (see `Settings.cs`).
+- **Always show marker names** is also one setting for every marker (the same cog), saved in
+  the same file as a third line, `names=1` (always) or `names=0` (only when aimed at).
+
+### Always show marker names
+
+The game draws HUD markers in one of three ways (its `LevelsOfDetail`): *dynamic* (the name
+only for the marker under the middle of the screen), *full* (every name, always) and the
+map's own. The HUD normally uses dynamic. With the option on, a hook that runs just before
+the game displays each marker (`GPSMarkerHelpers.DisplayMarker`) swaps dynamic for the game's
+own full for that one drawing. Nothing is drawn by the plugin itself, the map is left alone,
+and the game's own setting is not changed. It is its own feature, "Always show marker names
+(HUD option)", so if a game update breaks it only this option stops working.
 
 Because everything is stored inside the marker, the game saves your styles with the world, and
 in multiplayer it sends them to the server exactly as it does when you rename a marker. The
@@ -93,7 +105,7 @@ What each part reads and writes:
 - **Style picker clicks** are handed to the game's main thread (the game's `UpdateQueue`), which
   changes the marker's colour, icon or description. This is checked again just before the change.
 - **Settings** are read from `settings.txt` once (when the GPS screen first opens or the HUD first
-  needs them) and written when you change the range.
+  needs them) and written when you change the range or the marker names option.
 - **Icon repair:** when you select one of your markers whose icon the game cannot draw, the icon
   is reset to the default personal-marker icon, on the main game thread.
 - **The log** is written once a second by a background timer.
@@ -117,8 +129,8 @@ Every file starts with an **IN PLAIN ENGLISH** section explaining what it does.
 |---|---|
 | `ImprovedGPSMarkersPlugin.cs` | The front door: waits for the game, opens the log, switches the features on. |
 | `MarkerStyle.cs` | The rules: the 12 colours, the sizes, the distance formula, and reading and writing the `[igm …]` tag. |
-| `Settings.cs` | The AUTO size range for all markers, read from and saved to `settings.txt`. |
-| `Game/Hooks.cs` | The list of the three features. |
+| `Settings.cs` | The AUTO size range and the marker names option for all markers, read from and saved to `settings.txt`. |
+| `Game/Hooks.cs` | The list of the four features. |
 | `Game/MarkerRender.cs` | Drawing your markers on the HUD in colour and at the right size. |
 | `Game/StylePanel.cs` | The style picker on the GPS screen. |
 | `Game/Waypoint.cs` | Which marker is the one active waypoint, and the gentle pulse. |

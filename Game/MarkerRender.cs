@@ -64,7 +64,7 @@ internal static class MarkerRender
     [ThreadStatic] private static bool _waypointHere;
 
     // Each "...live" message is written to the log only once, to confirm the hook works.
-    private static bool _loggedSize, _loggedTint, _loggedAuto, _loggedWaypoint;
+    private static bool _loggedSize, _loggedTint, _loggedAuto, _loggedWaypoint, _loggedNames;
 
     /// <summary>
     /// Tells the safety library (SE2Core) which game functions this feature hooks into, and
@@ -85,6 +85,31 @@ internal static class MarkerRender
     {
         f.Prefix(typeof(GPSMarkerHelpers), nameof(GPSMarkerHelpers.DisplayMarker), typeof(MarkerRender), nameof(DisplayPrefix));
         f.Postfix(typeof(GPSMarkerHelpers), nameof(GPSMarkerHelpers.DisplayMarker), typeof(MarkerRender), nameof(DisplayPostfix));
+    }
+
+    /// <summary>
+    /// "Always show marker names" is its own feature too (see Game\Hooks.cs): if a game update
+    /// breaks its hook, only that option stops working.
+    /// </summary>
+    public static void DeclareNames(Feature f)
+    {
+        f.Prefix(typeof(GPSMarkerHelpers), nameof(GPSMarkerHelpers.DisplayMarker), typeof(MarkerRender), nameof(NamesPrefix));
+    }
+
+    /// <summary>
+    /// Runs just before the game displays one marker or group on the HUD. The game has three
+    /// ways to show a marker: "dynamic" (the name only for the marker in the middle of your
+    /// screen - what you normally get on the HUD), "full" (every name, always) and the map's
+    /// own. With the option on, this swaps "dynamic" for the game's own "full" for this one
+    /// drawing. The map is left alone. Never stops the game's drawing.
+    /// </summary>
+    private static void NamesPrefix(ref LevelsOfDetail levelsOfDetail)
+    {
+        if (levelsOfDetail == LevelsOfDetail.Dynamic && Settings.AlwaysNames)
+        {
+            levelsOfDetail = LevelsOfDetail.Full;
+            if (!_loggedNames) { _loggedNames = true; Log.Write("Always-show-names live (first marker shown with its name)."); }
+        }
     }
 
     /// <summary>

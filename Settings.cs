@@ -3,19 +3,23 @@
 // -------------------------------------------------------------------------------------
 // IN PLAIN ENGLISH
 //   Most choices belong to one marker and are saved in that marker (see MarkerStyle.cs).
-//   The AUTO size range is different: it applies to every marker set to AUTO, so it is
-//   kept here, set from the cog (⚙) on the GPS screen.
+//   Two things are different: they apply to every marker, so they are kept here, set from
+//   the cog (⚙) on the GPS screen:
+//     - the AUTO size range, for every marker set to AUTO;
+//     - whether marker names are always shown on the HUD, or only for the marker you aim at.
 //
-//   It is saved in one small text file on your PC:
+//   They are saved in one small text file on your PC:
 //       %APPDATA%\SpaceEngineers2\ImprovedGPSMarkers\settings.txt
-//   containing just two lines, for example
+//   containing just three lines, for example
 //       near=500
 //       far=5000
-//   (in metres: Large icon closer than "near", Small further than "far", Normal between).
+//       names=0
+//   (near/far in metres: Large icon closer than "near", Small further than "far", Normal
+//   between. names: 1 = always show names, 0 = only when aimed at, as the game does.)
 //   Nothing else is ever written to it, and it is never sent anywhere.
 //
 // SAFETY
-//   The file is read with strict rules: only these two names, only whole numbers in the
+//   The file is read with strict rules: only these three names, only whole numbers in the
 //   allowed range, and only a small file. Anything else is ignored and the defaults are used.
 // =====================================================================================
 using System.Globalization;
@@ -33,6 +37,7 @@ internal static class Settings
     // every thread sees the newest pair.
     private sealed record Range(int Near, int Far);
     private static volatile Range _range = new(MarkerStyle.DefaultNear, MarkerStyle.DefaultFar);
+    private static volatile bool _alwaysNames;
     private static volatile bool _loaded;
     private static readonly object Lock = new();
 
@@ -41,6 +46,9 @@ internal static class Settings
 
     /// <summary>Small icon when further than this many metres (AUTO size).</summary>
     public static int Far { get { Load(); return _range.Far; } }
+
+    /// <summary>Show every marker's name on the HUD all the time (true), or only for the one you aim at (false, the game's way).</summary>
+    public static bool AlwaysNames { get { Load(); return _alwaysNames; } }
 
     /// <summary>Reads the file now (called when the GPS screen opens, so the HUD never has to).</summary>
     public static void Preload() => Load();
@@ -62,6 +70,12 @@ internal static class Settings
                 {
                     var parts = line.Split('=', 2);
                     if (parts.Length != 2) continue;
+                    if (parts[0].Trim() == "names")
+                    {
+                        string flag = parts[1].Trim();
+                        if (flag is "0" or "1") _alwaysNames = flag == "1";
+                        continue;
+                    }
                     if (!int.TryParse(parts[1].Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int v) ||
                         v < MarkerStyle.MinRange || v > MarkerStyle.MaxRange)
                         continue;
@@ -91,15 +105,34 @@ internal static class Settings
             return false;
         Load();
         _range = new Range(near, far);
-        try
-        {
-            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(FilePath)!);
-            System.IO.File.WriteAllText(FilePath, $"near={near.ToString(CultureInfo.InvariantCulture)}\nfar={far.ToString(CultureInfo.InvariantCulture)}\n");
-        }
-        catch (Exception ex)
-        {
-            Log.Write($"Settings file not saved ({ex.GetType().Name}) - the AUTO range applies until the game closes.");
-        }
+        Save();
         return true;
+    }
+
+    /// <summary>Sets and saves whether marker names are always shown on the HUD.</summary>
+    public static void SetAlwaysNames(bool always)
+    {
+        Load();
+        _alwaysNames = always;
+        Save();
+    }
+
+    /// <summary>Writes the three lines to the settings file (this plugin's own file, nothing else).</summary>
+    private static void Save()
+    {
+        lock (Lock)
+        {
+            try
+            {
+                var range = _range;
+                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(FilePath)!);
+                System.IO.File.WriteAllText(FilePath,
+                    $"near={range.Near.ToString(CultureInfo.InvariantCulture)}\nfar={range.Far.ToString(CultureInfo.InvariantCulture)}\nnames={(_alwaysNames ? "1" : "0")}\n");
+            }
+            catch (Exception ex)
+            {
+                Log.Write($"Settings file not saved ({ex.GetType().Name}) - your choices apply until the game closes.");
+            }
+        }
     }
 }

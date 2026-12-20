@@ -29,15 +29,16 @@ namespace ImprovedGPSMarkers.Game;
 [FeatureDeclarations]
 internal static class Hooks
 {
-    // The three features. Other files use these to run code "as part of" a feature, so that
+    // The four features. Other files use these to run code "as part of" a feature, so that
     // an error in that code switches off just that feature instead of crashing the game.
-    public static Feature Render = null!, WaypointHighlight = null!, Editor = null!;
+    public static Feature Render = null!, WaypointHighlight = null!, Names = null!, Editor = null!;
 
     /// <summary>Called once by SE2Core at start-up to define the features.</summary>
     public static void Declare()
     {
         Render = Feature.Define("Coloured, sized personal marker icons (HUD)", MarkerRender.Declare);
         WaypointHighlight = Feature.Define("Active waypoint highlight (HUD)", MarkerRender.DeclareWaypoint, Render);
+        Names = Feature.Define("Always show marker names (HUD option)", MarkerRender.DeclareNames);
         Editor = Feature.Define("Marker style picker (GPS screen)", StylePanel.Declare);
     }
 }

@@ -3,6 +3,13 @@
 The version number goes up with every change. It is set in `<Version>` in
 `ImprovedGPSMarkers.csproj` and shown by the SE2 Plugin Loader.
 
+## 0.1.5
+
+- **New option: always show marker names.** The game shows a marker's name and distance only
+  while the middle of your screen is on it, so in third person you mostly see bare icons.
+  Click the cog on the GPS screen and choose **ALWAYS** under MARKER NAMES ON HUD to show
+  every marker's name all the time. Off until you switch it on; applies to all markers.
+
 ## 0.1.4
 
 - Author shown as "Lucius Blackdragon" in the plugin loader.

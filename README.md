@@ -67,6 +67,18 @@ not enough room.
 
 None. The plugin binds no keys.
 
+## Always show marker names
+
+The game shows a marker's name and distance on the HUD only while the exact middle of your
+screen is on that marker. In first person that is the marker you fly towards; in third person
+it rarely is, so you usually see icons with no text.
+
+To change that: open the map's GPS tab, select one of your own markers, click the cog (⚙) and
+under **MARKER NAMES ON HUD** choose **ALWAYS**. Every marker on screen then shows its name and
+distance all the time, in first and third person. Choose **AIMED AT** to go back to the game's
+way. It is off (AIMED AT) until you change it, it applies to all markers, and the map screen is
+not affected.
+
 ## Where your choices are saved
 
 | What | Where |
@@ -74,7 +86,7 @@ None. The plugin binds no keys.
 | Text colour | The marker's own colour (a game setting). |
 | Icon | The marker's own icon (a game setting). |
 | Size, icon colour, waypoint | A short tag at the end of the marker's description, e.g. `[igm size=1.4 icon=FF8A1F]` or `[igm size=auto wp=1]`. |
-| AUTO size range | `%APPDATA%\SpaceEngineers2\ImprovedGPSMarkers\settings.txt` (two lines, `near=500` and `far=5000`). |
+| AUTO size range, marker names option | `%APPDATA%\SpaceEngineers2\ImprovedGPSMarkers\settings.txt` (three lines, `near=500`, `far=5000` and `names=0`). |
 | Log | `%APPDATA%\SpaceEngineers2\ImprovedGPSMarkers\ImprovedGPSMarkers_<date>_<time>_<number>.log` (the newest 10 are kept). |
 
 The plugin has no save file of its own for markers: the game saves them with your world.
